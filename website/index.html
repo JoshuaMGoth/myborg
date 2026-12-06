@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>My Borg — the clean web dashboard for BorgBackup</title>
+<meta name="description" content="My Borg is a free, open-source web dashboard for BorgBackup. Manage encrypted, deduplicated backups across all your servers — agentless, with live progress, restore center, scheduling, and email alerts."/>
+<link rel="icon" type="image/svg+xml" href="logo.svg"/>
+<meta property="og:title" content="My Borg — the clean web dashboard for BorgBackup"/>
+<meta property="og:description" content="Manage encrypted, deduplicated backups across every server you own — from one beautiful place. Free & open source."/>
+<meta property="og:url" content="https://myborg.joshuagoth.com"/>
+<meta property="og:type" content="website"/>
+<style>
+  :root{
+    --ink-950:#0a0e14;--ink-900:#0f141d;--ink-850:#141b26;--ink-800:#1a2332;
+    --ink-700:#243048;--ink-400:#64748b;--ink-300:#94a3b8;--ink-200:#cbd5e1;
+    --accent:#22d3ee;--accent-d:#0891b2;--mint:#34d399;--amber:#fbbf24;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{background:var(--ink-950);color:var(--ink-200);font-family:'Inter',ui-sans-serif,system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1060px;margin:0 auto;padding:0 24px}
+  nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+  nav .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:#fff}
+  nav .brand img{width:34px;height:34px}
+  nav .links{display:flex;gap:22px;font-size:14px}
+  nav .links a{color:var(--ink-300)}
+  nav .links a:hover{color:var(--accent);text-decoration:none}
+  .hero{text-align:center;padding:72px 0 56px}
+  .hero img{width:96px;height:96px;margin-bottom:24px}
+  .hero h1{font-size:clamp(34px,6vw,56px);font-weight:800;color:#fff;letter-spacing:-0.02em;line-height:1.1}
+  .hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--mint));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{max-width:620px;margin:20px auto 0;font-size:18px;color:var(--ink-300)}
+  .cta{display:flex;gap:14px;justify-content:center;margin-top:34px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:10px;font-weight:600;font-size:15px;transition:.15s}
+  .btn:hover{text-decoration:none;transform:translateY(-1px)}
+  .btn-primary{background:var(--accent-d);color:#fff}
+  .btn-primary:hover{background:var(--accent);color:var(--ink-950)}
+  .btn-ghost{border:1px solid var(--ink-700);color:var(--ink-200)}
+  .btn-ghost:hover{border-color:var(--accent-d)}
+  .term{max-width:680px;margin:52px auto 0;background:var(--ink-900);border:1px solid var(--ink-800);border-radius:12px;overflow:hidden;text-align:left;box-shadow:0 24px 60px -24px rgba(8,145,178,.25)}
+  .term-bar{display:flex;gap:7px;padding:12px 16px;background:var(--ink-850);border-bottom:1px solid var(--ink-800)}
+  .term-bar i{width:11px;height:11px;border-radius:50%;background:var(--ink-700)}
+  .term-bar i:first-child{background:#fb7185}.term-bar i:nth-child(2){background:var(--amber)}.term-bar i:nth-child(3){background:var(--mint)}
+  .term pre{padding:20px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;color:var(--ink-200);overflow-x:auto}
+  .term pre .c{color:var(--ink-400)} .term pre .g{color:var(--mint)} .term pre .a{color:var(--accent)}
+  section{padding:64px 0}
+  h2{font-size:30px;font-weight:800;color:#fff;text-align:center;letter-spacing:-0.01em}
+  .sub{color:var(--ink-400);text-align:center;margin:10px auto 44px;max-width:560px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+  .card{background:var(--ink-900);border:1px solid var(--ink-800);border-radius:12px;padding:26px;transition:.2s}
+  .card:hover{border-color:var(--accent-d);transform:translateY(-2px)}
+  .card .icon{font-size:26px}
+  .card h3{color:#fff;font-size:17px;margin:12px 0 6px}
+  .card p{font-size:14.5px;color:var(--ink-300)}
+  .steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+  .step{background:var(--ink-900);border:1px solid var(--ink-800);border-radius:12px;padding:24px;position:relative}
+  .step::before{counter-increment:s;content:counter(s);position:absolute;top:-14px;left:20px;width:28px;height:28px;border-radius:50%;background:var(--accent-d);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+  .step h3{color:#fff;font-size:15.5px;margin:8px 0 6px}
+  .step p{font-size:13.5px;color:var(--ink-300)}
+  .banner{background:linear-gradient(135deg,var(--ink-850),var(--ink-900));border:1px solid var(--ink-800);border-radius:16px;padding:48px 32px;text-align:center}
+  .banner h2{margin-bottom:8px}
+  footer{border-top:1px solid var(--ink-800);padding:36px 0;margin-top:40px}
+  footer .cols{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;font-size:14px}
+  footer .muted{color:var(--ink-400)}
+  footer ul{list-style:none;display:flex;gap:20px}
+  footer a{color:var(--ink-300)}
+  footer a:hover{color:var(--accent)}
+  @media(max-width:640px){nav .links{display:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <nav>
+    <div class="brand"><img src="logo.svg" alt=""/>My Borg</div>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="https://github.com/JoshuaMGoth/myborg">GitHub</a>
+      <a href="https://github.com/JoshuaMGoth/myborg/blob/main/docs/install.md">Install</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <img src="logo.svg" alt="My Borg logo"/>
+    <h1>Your backups,<br/><em>finally beautiful.</em></h1>
+    <p>My Borg is the clean, central web dashboard for <a href="https://www.borgbackup.org/">BorgBackup</a>.
+       Encrypted, deduplicated backups across every server you own — agentless, live, and free.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/JoshuaMGoth/myborg">Get started on GitHub →</a>
+      <a class="btn btn-ghost" href="#features">Explore features</a>
+    </div>
+
+    <div class="term">
+      <div class="term-bar"><i></i><i></i><i></i></div>
+      <pre><span class="c"># one container. your whole fleet.</span>
+<span class="a">$</span> git clone https://github.com/JoshuaMGoth/myborg.git
+<span class="a">$</span> cd myborg && docker compose -f docker/docker-compose.yml up -d
+<span class="g">✓</span> My Borg running at http://localhost:8420</pre>
+    </div>
+  </header>
+
+  <section id="features">
+    <h2>Everything Borg can do. None of the friction.</h2>
+    <p class="sub">Built for home labs and small IT teams who want serious backups without living in a terminal.</p>
+    <div class="grid">
+      <div class="card"><div class="icon">🤝</div><h3>Agentless by design</h3><p>Nothing to install on your servers. My Borg connects over SSH with its own pinned ed25519 key — add a server in under a minute.</p></div>
+      <div class="card"><div class="icon">🔍</div><h3>Auto-detection</h3><p>Already using Borg? My Borg finds your installation and version, and adopts existing repositories without changing a byte.</p></div>
+      <div class="card"><div class="icon">🧙</div><h3>Guided setup wizard</h3><p>Fresh server? A click-through wizard detects the package manager, installs Borg, and walks you to your first backup.</p></div>
+      <div class="card"><div class="icon">📊</div><h3>Live dashboard</h3><p>Watch backups stream in real time — progress donuts, dedup ratios, and honest estimates. No refresh button, no fake progress.</p></div>
+      <div class="card"><div class="icon">⏰</div><h3>Scheduling & retention</h3><p>Cron schedules and keep-daily/weekly/monthly retention built in. Prune previews show exactly what would be deleted — before it is.</p></div>
+      <div class="card"><div class="icon">♻️</div><h3>Restore center</h3><p>Browse any archive, drill into its file tree, and restore exactly what you need to a destination you choose. Restores are first-class.</p></div>
+      <div class="card"><div class="icon">📧</div><h3>Email alerts</h3><p>Know the moment a backup fails — with the log tail right in the email. Success notifications optional, for peace-of-mind people.</p></div>
+      <div class="card"><div class="icon">🔒</div><h3>Security-first</h3><p>Passphrases encrypted at rest, bcrypt logins, pinned host keys, and a full audit log of every consequential action.</p></div>
+      <div class="card"><div class="icon">💬</div><h3>Learn as you go</h3><p>Every feature has a hover ⓘ InfoTip in plain English. Use Borg confidently on day one; understand it deeply by day ten.</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>Up and running in five steps</h2>
+    <p class="sub">From zero to verified, encrypted, scheduled backups in about ten minutes.</p>
+    <div class="steps">
+      <div class="step"><h3>Run the container</h3><p>One Docker command on any box — a Proxmox LXC, a VPS, a Raspberry Pi.</p></div>
+      <div class="step"><h3>Add your servers</h3><p>Hostname + SSH user. Authorize My Borg's key with a one-line command.</p></div>
+      <div class="step"><h3>Create or adopt repos</h3><p>New encrypted repositories, or adopt the Borg repos you already have.</p></div>
+      <div class="step"><h3>Schedule backups</h3><p>Sources, excludes, cron schedule, retention. Run the first one live.</p></div>
+      <div class="step"><h3>Test a restore</h3><p>Pull a file back out. Now it's a backup — not a hope.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="banner">
+      <h2>Free. Open source. Yours.</h2>
+      <p class="sub" style="margin-bottom:26px">MIT-licensed and built in the open. Star it, fork it, break it, improve it.</p>
+      <a class="btn btn-primary" href="https://github.com/JoshuaMGoth/myborg">⭐ View on GitHub</a>
+    </div>
+  </section>
+
+  <footer>
+    <div class="cols">
+      <div class="muted">© 2026 <a href="https://joshuagoth.com">Joshua M. Goth</a> · MIT License</div>
+      <ul>
+        <li><a href="https://github.com/JoshuaMGoth/myborg">GitHub</a></li>
+        <li><a href="https://joshuagoth.com" title="Infrastructure dashboard — My Borg integration coming">RIOT</a></li>
+        <li><a href="https://joshuagoth.com" title="Related application">Centienc</a></li>
+        <li><a href="https://www.borgbackup.org/">BorgBackup</a></li>
+      </ul>
+    </div>
+  </footer>
+</div>
+
+</body>
+</html>
