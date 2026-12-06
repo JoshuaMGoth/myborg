@@ -94,6 +94,12 @@ async def create_repo(body: RepoIn, user: User = Depends(current_user), db: Sess
     conn = await _conn_for(server)
     try:
         if body.mode == "create":
+            # Ensure the parent directory exists for local filesystem paths.
+            if body.path.startswith("/"):
+                from ..sshconn import shell_quote
+
+                parent = body.path.rsplit("/", 1)[0] or "/"
+                await run_command(conn, f"mkdir -p {shell_quote(parent)}")
             env = {"BORG_PASSPHRASE": body.passphrase} if body.passphrase else {}
             result = await run_command(conn, borg.init_cmd(body.path, body.encryption), env=env, timeout=120)
             if result.exit_status not in (0, 1):

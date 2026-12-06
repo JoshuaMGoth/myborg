@@ -38,10 +38,15 @@ def _recover_orphaned_runs() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    import asyncio
+
+    from . import runner
+
     config.ensure_dirs()
     init_db()
     ensure_app_key()
     _recover_orphaned_runs()
+    runner.set_main_loop(asyncio.get_running_loop())
     scheduler.start()
     log.info("My Borg started — data dir: %s", config.DATA_DIR)
     yield

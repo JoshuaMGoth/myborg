@@ -29,7 +29,14 @@ MAX_LOG_CHARS = 200_000
 
 # Serialize operations per repository (borg locks repos; avoid lock contention).
 _repo_locks: dict[int, asyncio.Lock] = {}
-_active_tasks: dict[int, asyncio.Task] = {}  # run_id -> task
+_active_tasks: dict[int, object] = {}  # run_id -> cancellable task/future
+_main_loop: asyncio.AbstractEventLoop | None = None
+
+
+def set_main_loop(loop: asyncio.AbstractEventLoop) -> None:
+    """Called once at startup so sync API routes can schedule runs."""
+    global _main_loop
+    _main_loop = loop
 
 
 def _repo_lock(repo_id: int) -> asyncio.Lock:
@@ -59,16 +66,22 @@ def _publish_run(run: JobRun) -> None:
 
 
 def start_run(run_id: int) -> None:
-    """Schedule a queued JobRun for execution on the event loop."""
-    task = asyncio.get_event_loop().create_task(_execute(run_id))
-    _active_tasks[run_id] = task
-    task.add_done_callback(lambda _t: _active_tasks.pop(run_id, None))
+    """Schedule a queued JobRun for execution on the main event loop.
+
+    Works from both async context (scheduler) and sync API routes running in
+    worker threads.
+    """
+    if _main_loop is None or not _main_loop.is_running():
+        raise RuntimeError("Runner not initialized (no main event loop)")
+    future = asyncio.run_coroutine_threadsafe(_execute(run_id), _main_loop)
+    _active_tasks[run_id] = future
+    future.add_done_callback(lambda _f: _active_tasks.pop(run_id, None))
 
 
 def cancel_run(run_id: int) -> bool:
     task = _active_tasks.get(run_id)
-    if task and not task.done():
-        task.cancel()
+    if task is not None and not task.done():  # type: ignore[attr-defined]
+        task.cancel()  # type: ignore[attr-defined]
         return True
     return False
 
