@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="website/logo.svg" width="110" alt="My Borg logo" />
+  <img src="website/logo.png" width="110" alt="My Borg logo" />
 </p>
 
 <h1 align="center">My Borg</h1>

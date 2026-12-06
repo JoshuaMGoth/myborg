@@ -72,24 +72,5 @@ export function Layout({ username }: { username: string }) {
 }
 
 export function Logo({ size = 32 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 120 120" width={size} height={size} aria-hidden>
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#22d3ee" />
-          <stop offset="100%" stopColor="#0891b2" />
-        </linearGradient>
-      </defs>
-      <circle cx="60" cy="60" r="52" fill="none" stroke="#1a2332" strokeWidth="10" />
-      <circle cx="60" cy="60" r="52" fill="none" stroke="url(#lg)" strokeWidth="10"
-        strokeLinecap="round" strokeDasharray="245 82" transform="rotate(-90 60 60)" />
-      <g fill="#0f141d" stroke="url(#lg)" strokeWidth="4" strokeLinejoin="round">
-        <rect x="38" y="36" width="44" height="16" rx="3" />
-        <rect x="38" y="56" width="44" height="16" rx="3" />
-        <rect x="38" y="76" width="44" height="16" rx="3" />
-      </g>
-      <circle cx="60" cy="63" r="3.2" fill="#22d3ee" />
-      <rect x="58.6" y="63" width="2.8" height="5.5" rx="1.2" fill="#22d3ee" />
-    </svg>
-  );
+  return <img src="/logo.png" width={size} height={size} alt="My Borg logo" />;
 }
