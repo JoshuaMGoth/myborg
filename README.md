@@ -55,15 +55,9 @@ My Borg is **free and open source** (MIT), built for home labs and small IT team
 
 ## 📸 Screenshots
 
-| Dashboard | Restore center |
-|---|---|
-| ![Dashboard with live progress donuts](docs/screenshots/dashboard.png) | ![Browsing an archive to restore files](docs/screenshots/restore.png) |
+![Dashboard with live run stats and success donut](docs/screenshots/dashboard.png)
 
-| Server setup wizard | Backup job editor |
-|---|---|
-| ![Guided first-time Borg setup](docs/screenshots/wizard.png) | ![Configuring sources, schedule and retention](docs/screenshots/job-editor.png) |
-
-> Screenshots are from the current development build and may evolve.
+> Taken from a real instance running in a Proxmox LXC. More screenshots coming as the UI evolves.
 
 ---
 

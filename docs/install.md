@@ -60,6 +60,7 @@ Environment=MYBORG_DATA_DIR=/var/lib/myborg
 Environment=MYBORG_STATIC_DIR=/opt/myborg/backend/myborg/static
 ExecStart=/opt/myborg/venv/bin/python -m uvicorn myborg.main:app --host 0.0.0.0 --port 8420
 Restart=on-failure
+TimeoutStopSec=10
 
 [Install]
 WantedBy=multi-user.target

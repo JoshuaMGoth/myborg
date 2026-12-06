@@ -176,7 +176,8 @@ async def _run_borg(db: Session, run: JobRun, repo: Repository, server: Server) 
         estimate = _estimate_total(db, run.job_id) if run.kind == "backup" else None
         env = _borg_env(repo)
         exports = " ".join(f"{k}={shell_quote(v)}" for k, v in env.items())
-        process = await conn.create_process(f"env {exports} {command}")
+        # sh -c ensures env vars apply across composite commands (cd && borg …)
+        process = await conn.create_process(f"env {exports} sh -c {shell_quote(command)}")
 
         stdout_chunks: list[str] = []
         last_push = 0.0

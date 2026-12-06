@@ -130,6 +130,7 @@ ExecStart=/opt/myborg/venv/bin/python -m uvicorn myborg.main:app --host 0.0.0.0 
 WorkingDirectory=/opt/myborg/backend
 Restart=on-failure
 RestartSec=5
+TimeoutStopSec=10
 
 [Install]
 WantedBy=multi-user.target
