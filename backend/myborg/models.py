@@ -115,6 +115,8 @@ class JobRun(Base):
     started_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     progress: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Run-specific parameters (restore paths/dest, prune retention, check flags).
+    options: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     stats: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     archive_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     log: Mapped[str] = mapped_column(Text, default="")

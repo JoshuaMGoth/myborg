@@ -54,4 +54,14 @@ def get_db():
 def init_db() -> None:
     from . import models  # noqa: F401  (register mappings)
 
-    Base.metadata.create_all(get_engine())
+    engine = get_engine()
+    Base.metadata.create_all(engine)
+    _migrate(engine)
+
+
+def _migrate(engine) -> None:
+    """Tiny forward-only migrations for SQLite (no Alembic needed at this size)."""
+    with engine.begin() as conn:
+        columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(job_runs)")}
+        if "options" not in columns:
+            conn.exec_driver_sql("ALTER TABLE job_runs ADD COLUMN options JSON")

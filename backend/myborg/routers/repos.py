@@ -191,7 +191,7 @@ async def maintenance(body: MaintenanceIn, repo_id: int, user: User = Depends(cu
         repository_id=repo.id,
         kind=kind,
         trigger="manual",
-        progress={"verify_data": body.action == "check_verify"} if kind == "check" else None,
+        options={"verify_data": body.action == "check_verify"} if kind == "check" else None,
     )
     db.add(run)
     db.commit()
@@ -240,7 +240,7 @@ async def run_prune(body: PrunePreviewIn, repo_id: int, user: User = Depends(cur
         raise HTTPException(404, "Repository not found")
     run = JobRun(
         repository_id=repo.id, kind="prune", trigger="manual",
-        progress={"retention": body.retention},
+        options={"retention": body.retention},
     )
     db.add(run)
     db.commit()

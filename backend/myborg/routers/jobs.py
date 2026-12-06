@@ -63,6 +63,7 @@ def _serialize_run(r: JobRun) -> dict:
         "started_at": r.started_at.isoformat() if r.started_at else None,
         "finished_at": r.finished_at.isoformat() if r.finished_at else None,
         "progress": r.progress,
+        "options": r.options,
         "stats": r.stats,
         "archive_name": r.archive_name,
     }

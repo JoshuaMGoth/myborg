@@ -128,7 +128,7 @@ async def restore(
         kind="restore",
         trigger="manual",
         archive_name=archive_name,
-        progress={"archive": archive_name, "paths": body.paths, "dest_dir": body.dest_dir},
+        options={"archive": archive_name, "paths": body.paths, "dest_dir": body.dest_dir},
     )
     db.add(run)
     db.commit()

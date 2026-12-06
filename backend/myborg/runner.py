@@ -60,6 +60,7 @@ def _publish_run(run: JobRun) -> None:
             "kind": run.kind,
             "status": run.status,
             "progress": run.progress,
+            "options": run.options,
             "archive_name": run.archive_name,
         },
     )
@@ -149,7 +150,10 @@ async def _run_borg(db: Session, run: JobRun, repo: Repository, server: Server) 
             list(job.excludes or []), repo.compression,
         )
     elif run.kind == "prune":
-        retention = (run.progress or {}).get("retention") or (job.retention if job else None)
+        opts = run.options or {}
+        retention = opts.get("retention") or (run.progress or {}).get("retention") or (
+            job.retention if job else None
+        )
         if not retention:
             _finish(db, run, "failed", "No retention policy configured.")
             return
@@ -157,10 +161,11 @@ async def _run_borg(db: Session, run: JobRun, repo: Repository, server: Server) 
     elif run.kind == "compact":
         command = borg.compact_cmd(repo.path)
     elif run.kind == "check":
-        verify = bool((run.progress or {}).get("verify_data"))
+        opts = run.options or {}
+        verify = bool(opts.get("verify_data") or (run.progress or {}).get("verify_data"))
         command = borg.check_cmd(repo.path, verify_data=verify)
     elif run.kind == "restore":
-        opts = run.progress or {}
+        opts = run.options or run.progress or {}
         command = borg.extract_cmd(
             repo.path, opts.get("archive", ""), opts.get("paths") or None,
             opts.get("dest_dir", "/tmp/myborg-restore"),
@@ -253,7 +258,7 @@ async def _post_backup(db: Session, job: BackupJob, repo: Repository, server: Se
     if job.prune_after_backup and job.retention:
         prune_run = JobRun(
             job_id=job.id, repository_id=repo.id, kind="prune",
-            trigger="schedule", progress={"retention": job.retention},
+            trigger="schedule", options={"retention": job.retention},
         )
         db.add(prune_run)
         db.commit()
