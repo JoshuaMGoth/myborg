@@ -28,7 +28,7 @@ export function DashboardPage() {
       }
       return { ...prev, active_runs: active };
     });
-  });
+  }, refresh);
 
   if (!data) return <PageLoading />;
 

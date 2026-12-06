@@ -19,7 +19,7 @@ export function RunDetailPage() {
     if (["success", "warning", "failed", "cancelled"].includes(event.status)) {
       setTimeout(refresh, 400); // pull final stats + full log
     }
-  });
+  }, refresh);
 
   // Periodically refresh the log while running.
   const active = run?.status === "running" || run?.status === "queued";
@@ -62,6 +62,13 @@ export function RunDetailPage() {
             {formatTime(run.started_at)}{run.finished_at && ` → ${formatTime(run.finished_at)}`}
             {` · trigger: ${run.trigger}`}
           </p>
+          {run.kind === "restore" && run.options && (
+            <p className="mt-1 font-mono text-xs text-ink-400">
+              restore → {String(run.options.dest_dir ?? "")}
+              {Array.isArray(run.options.paths) && (run.options.paths as string[]).length > 0 &&
+                ` · ${(run.options.paths as string[]).length} item(s)`}
+            </p>
+          )}
         </div>
         {active && (
           <button className="btn btn-danger" disabled={cancelling} onClick={cancel}>

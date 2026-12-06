@@ -4,6 +4,7 @@ import { api, formatBytes, formatTime } from "../api";
 import { EmptyState, ErrorBanner } from "../components/Badges";
 import { InfoTip } from "../components/InfoTip";
 import { Confirm, Modal } from "../components/Modal";
+import { DirectoryBrowser } from "../components/PathBrowser";
 import { useFetch } from "../hooks";
 import { PageLoading } from "./Dashboard";
 import type { ArchiveInfo, RepoInfo } from "../types";
@@ -176,21 +177,60 @@ function Stat({ label, value, tip, accent }: { label: string; value: string; tip
   );
 }
 
+interface ContentEntry {
+  path: string;
+  type: string;
+  size?: number;
+  mtime?: string;
+}
+
+/** Direct children of `prefix` within the fetched (recursive) entry list. */
+function childEntries(entries: ContentEntry[], prefix: string): ContentEntry[] {
+  const norm = prefix.replace(/^\/+|\/+$/g, "");
+  return entries
+    .map((e) => ({ ...e, path: (e.path ?? "").replace(/^\/+/, "") }))
+    .filter((e) => {
+      const p = e.path;
+      if (!p) return false;
+      if (norm) {
+        if (!p.startsWith(norm + "/")) return false;
+        const rest = p.slice(norm.length + 1);
+        return rest.length > 0 && !rest.includes("/");
+      }
+      return !p.includes("/");
+    });
+}
+
 function RestoreModal({ repo, archive, onClose, onStarted }: {
   repo: RepoInfo; archive: ArchiveInfo; onClose: () => void; onStarted: (runId: number) => void;
 }) {
   const [prefix, setPrefix] = useState("");
+  const [jumpTo, setJumpTo] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [destDir, setDestDir] = useState("/tmp/myborg-restore");
+  const [showDestBrowser, setShowDestBrowser] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { data: contents, loading } = useFetch<{ entries: { path: string; type: string; size?: number }[]; truncated: boolean }>(
+  const { data: contents, loading } = useFetch<{ entries: ContentEntry[]; truncated: boolean }>(
     `/api/archives/${repo.id}/${encodeURIComponent(archive.name)}/contents${prefix ? `?prefix=${encodeURIComponent(prefix)}` : ""}`,
     [prefix]
   );
 
+  const children = childEntries(contents?.entries ?? [], prefix);
+  const prefixSegments = prefix.replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
+
+  function navigateTo(p: string) {
+    setSelected([]);
+    setPrefix(p);
+  }
+
   function toggle(path: string) {
     setSelected((prev) => prev.includes(path) ? prev.filter((p) => p !== path) : [...prev, path]);
+  }
+
+  function selectAllShown() {
+    const paths = children.map((c) => c.path);
+    setSelected((prev) => [...new Set([...prev, ...paths])]);
   }
 
   async function restore() {
@@ -212,64 +252,117 @@ function RestoreModal({ repo, archive, onClose, onStarted }: {
     <Modal title={`Restore from ${archive.name}`} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+
         <div className="flex gap-3">
           <div className="flex-1">
-            <label className="label">
-              Filter by path prefix
-              <InfoTip text="Narrow the file list, e.g. 'home/user/documents'. Leave empty to list from the archive root. Archives store paths without a leading slash." />
-            </label>
-            <input className="input font-mono" value={prefix} placeholder="etc/"
-              onChange={(e) => { setSelected([]); setPrefix(e.target.value); }} />
+            <label className="label">Restore to directory</label>
+            <div className="flex gap-2">
+              <input className="input flex-1 font-mono" value={destDir}
+                onChange={(e) => setDestDir(e.target.value)} />
+              <button type="button" className="btn btn-ghost shrink-0" title="Browse folders on the server"
+                onClick={() => setShowDestBrowser((v) => !v)}>
+                📁
+              </button>
+            </div>
+            {showDestBrowser && (
+              <div className="mt-2">
+                <DirectoryBrowser serverId={repo.server_id}
+                  selected={destDir ? new Set([destDir]) : undefined}
+                  onToggle={(p) => setDestDir(p)} />
+              </div>
+            )}
           </div>
-          <div className="flex-1">
-            <label className="label">
-              Restore to directory
-              <InfoTip text="Files are restored INTO this directory on the server (it will be created if missing). My Borg never silently overwrites your live data in place — restoring to /tmp first and inspecting is a good habit." />
-            </label>
-            <input className="input font-mono" value={destDir}
-              onChange={(e) => setDestDir(e.target.value)} />
+          <div className="w-56">
+            <label className="label">Jump to path</label>
+            <input className="input font-mono" value={jumpTo} placeholder="home/user/docs"
+              onChange={(e) => setJumpTo(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") navigateTo(jumpTo.trim()); }} />
           </div>
+        </div>
+        <p className="-mt-2 text-[11px] text-ink-400">
+          Files are restored <b>into</b> this directory on the server (created if missing). Restores never
+          overwrite your live files in place — restoring to /tmp first and inspecting is a good habit.
+        </p>
+
+        {/* Breadcrumb navigation */}
+        <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
+          <button className={`hover:underline ${prefix === "" ? "text-white" : "text-accent-500"}`}
+            onClick={() => navigateTo("")}>archive root</button>
+          {prefixSegments.map((seg, i) => {
+            const p = prefixSegments.slice(0, i + 1).join("/");
+            const active = i === prefixSegments.length - 1;
+            return (
+              <span key={p} className="flex items-center gap-1">
+                <span className="text-ink-400">/</span>
+                <button className={`hover:underline ${active ? "text-white" : "text-accent-500"}`}
+                  onClick={() => navigateTo(p)}>{seg}</button>
+              </span>
+            );
+          })}
         </div>
 
         <div className="max-h-72 overflow-y-auto rounded-lg border border-ink-800 bg-ink-950">
           {loading ? (
             <p className="animate-pulse-soft p-4 text-center text-ink-400">Reading archive contents…</p>
-          ) : !contents || contents.entries.length === 0 ? (
-            <p className="p-4 text-center text-ink-400">No entries match this prefix.</p>
+          ) : children.length === 0 ? (
+            <p className="p-4 text-center text-ink-400">
+              {contents?.truncated ? "Nothing at this level (list was truncated — jump deeper)." : "This folder is empty."}
+            </p>
           ) : (
             <ul className="divide-y divide-ink-800/50">
-              {contents.entries.map((entry) => (
-                <li key={entry.path}>
-                  <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 font-mono text-xs hover:bg-ink-850">
-                    <input type="checkbox" checked={selected.includes(entry.path)}
+              {children.map((entry) => {
+                const isDir = entry.type === "d";
+                return (
+                  <li key={entry.path} className="flex items-center gap-1 font-mono text-xs hover:bg-ink-850">
+                    <input type="checkbox" className="ml-3 shrink-0"
+                      checked={selected.includes(entry.path)}
                       onChange={() => toggle(entry.path)} />
-                    <span className="w-4 text-center">{entry.type === "d" ? "📁" : "📄"}</span>
-                    <span className="min-w-0 flex-1 truncate text-ink-200">{entry.path}</span>
-                    {entry.size !== undefined && entry.type !== "d" && (
-                      <span className="shrink-0 text-ink-400">{formatBytes(entry.size)}</span>
+                    {isDir ? (
+                      <button className="min-w-0 flex-1 truncate px-1.5 py-1.5 text-left text-accent-400 hover:underline"
+                        title={`${entry.path}/ — click to open`}
+                        onClick={() => navigateTo(entry.path)}>
+                        📁 {entry.path.split("/").pop()}/
+                      </button>
+                    ) : (
+                      <span className="min-w-0 flex-1 truncate px-1.5 py-1.5 text-ink-200">
+                        📄 {entry.path.split("/").pop()}
+                      </span>
                     )}
-                  </label>
-                </li>
-              ))}
+                    {!isDir && entry.size !== undefined && (
+                      <span className="shrink-0 pr-3 text-ink-400">{formatBytes(entry.size)}</span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {contents?.truncated && (
             <p className="border-t border-ink-800 p-2 text-center text-[11px] text-ink-400">
-              List truncated at 2,000 entries — use the prefix filter to narrow down.
+              Archive listing truncated at 2,000 entries — open folders to narrow down.
             </p>
           )}
         </div>
 
         <div className="flex items-center justify-between">
-          <span className="text-xs text-ink-400">
-            {selected.length === 0
-              ? "Nothing selected → the entire archive will be restored."
-              : `${selected.length} item(s) selected.`}
-          </span>
+          <div className="flex items-center gap-3 text-xs text-ink-400">
+            <span>
+              {selected.length === 0
+                ? "Nothing selected → the entire archive will be restored."
+                : `${selected.length} item(s) selected.`}
+            </span>
+            <button type="button" className="text-accent-500 hover:underline" onClick={selectAllShown}>
+              Select all shown
+            </button>
+            {selected.length > 0 && (
+              <button type="button" className="text-ink-400 hover:text-white" onClick={() => setSelected([])}>
+                Clear
+              </button>
+            )}
+          </div>
           <div className="flex gap-3">
             <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
             <button className="btn btn-primary" disabled={busy || !destDir} onClick={restore}>
-              {busy ? "Starting…" : "Restore"}
+              {busy ? "Starting…" : selected.length === 0 ? "Restore everything" : `Restore ${selected.length} item(s)`}
             </button>
           </div>
         </div>

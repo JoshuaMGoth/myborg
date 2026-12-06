@@ -29,22 +29,58 @@ export interface RunEvent {
   kind: string;
   status: string;
   progress: RunInfo["progress"];
+  options?: Record<string, unknown> | null;
   archive_name: string | null;
 }
 
-/** Subscribe to the live SSE stream; invokes handler for each run update. */
-export function useLiveRuns(onEvent: (event: RunEvent) => void) {
+/**
+ * Subscribe to the live SSE stream; invokes handler for each run update.
+ * Reconnects with exponential backoff (1s → 30s cap) and calls onReconnect
+ * after each successful reconnect so pages can resync state that may have
+ * been missed while the stream was down.
+ */
+export function useLiveRuns(onEvent: (event: RunEvent) => void, onReconnect?: () => void) {
   const handlerRef = useRef(onEvent);
   handlerRef.current = onEvent;
+  const reconnectRef = useRef(onReconnect);
+  reconnectRef.current = onReconnect;
 
   useEffect(() => {
-    const source = new EventSource("/api/events");
-    source.onmessage = (message) => {
-      try {
-        const event = JSON.parse(message.data);
-        if (event.type === "run_update") handlerRef.current(event);
-      } catch { /* ignore malformed */ }
+    let source: EventSource | null = null;
+    let closed = false;
+    let retryMs = 1000;
+    let timer: number | undefined;
+    let everConnected = false;
+
+    function connect() {
+      if (closed) return;
+      source = new EventSource("/api/events");
+      source.onopen = () => {
+        const wasReconnect = everConnected;
+        everConnected = true;
+        retryMs = 1000;
+        if (wasReconnect) reconnectRef.current?.();
+      };
+      source.onmessage = (message) => {
+        try {
+          const event = JSON.parse(message.data);
+          if (event.type === "run_update") handlerRef.current(event);
+        } catch { /* ignore malformed */ }
+      };
+      source.onerror = () => {
+        source?.close();
+        if (closed) return;
+        const delay = retryMs;
+        retryMs = Math.min(retryMs * 2, 30_000);
+        timer = window.setTimeout(connect, delay);
+      };
+    }
+
+    connect();
+    return () => {
+      closed = true;
+      window.clearTimeout(timer);
+      source?.close();
     };
-    return () => source.close();
   }, []);
 }

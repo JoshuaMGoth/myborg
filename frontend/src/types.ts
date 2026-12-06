@@ -61,6 +61,7 @@ export interface RunInfo {
   started_at: string | null;
   finished_at: string | null;
   progress: RunProgress | null;
+  options?: Record<string, unknown> | null;
   stats: Record<string, unknown> | null;
   archive_name: string | null;
   log?: string;

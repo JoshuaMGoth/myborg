@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { api, timeAgo } from "../api";
 import { EmptyState, ErrorBanner, StatusBadge } from "../components/Badges";
 import { InfoTip } from "../components/InfoTip";
@@ -64,7 +65,9 @@ export function ServersPage() {
             <div key={server.id} className="flex flex-wrap items-center gap-4 p-4">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2.5">
-                  <span className="font-semibold text-white">{server.name}</span>
+                  <Link to={`/servers/${server.id}`} className="font-semibold text-white hover:text-accent-500">
+                    {server.name}
+                  </Link>
                   <StatusBadge status={server.status} />
                   {!server.setup_complete && server.status !== "unknown" && (
                     <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-400">
@@ -120,7 +123,7 @@ export function ServersPage() {
   );
 }
 
-function ServerFormModal({ existing, onClose }: { existing?: ServerInfo; onClose: () => void }) {
+export function ServerFormModal({ existing, onClose }: { existing?: ServerInfo; onClose: () => void }) {
   const [name, setName] = useState(existing?.name ?? "");
   const [host, setHost] = useState(existing?.host ?? "");
   const [port, setPort] = useState(existing?.port ?? 22);
@@ -222,7 +225,7 @@ function ServerFormModal({ existing, onClose }: { existing?: ServerInfo; onClose
   );
 }
 
-function SetupWizard({ server, onClose }: { server: ServerInfo & Partial<TestResult>; onClose: () => void }) {
+export function SetupWizard({ server, onClose }: { server: ServerInfo & Partial<TestResult>; onClose: () => void }) {
   const [step, setStep] = useState<"intro" | "installing" | "done" | "failed">("intro");
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState<string | null>(null);

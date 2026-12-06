@@ -4,6 +4,7 @@ import { api, formatTime } from "../api";
 import { EmptyState, ErrorBanner, StatusBadge } from "../components/Badges";
 import { InfoTip } from "../components/InfoTip";
 import { Confirm, Modal } from "../components/Modal";
+import { PathPickerModal } from "../components/PathBrowser";
 import { useFetch, useLiveRuns } from "../hooks";
 import { PageLoading } from "./Dashboard";
 import type { JobInfo, RepoInfo, RunInfo } from "../types";
@@ -23,7 +24,7 @@ export function JobsPage() {
   const [deleting, setDeleting] = useState<JobInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useLiveRuns(() => { refreshRuns(); });
+  useLiveRuns(() => { refreshRuns(); }, () => { refresh(); refreshRuns(); });
 
   if (!jobs) return <PageLoading />;
 
@@ -166,6 +167,7 @@ function JobFormModal({ existing, onClose }: { existing?: JobInfo; onClose: () =
   );
   const [pruneAfter, setPruneAfter] = useState(existing?.prune_after_backup ?? true);
   const [enabled, setEnabled] = useState(existing?.enabled ?? true);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -221,9 +223,17 @@ function JobFormModal({ existing, onClose }: { existing?: JobInfo; onClose: () =
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="label">
-                Source paths (one per line)
-                <InfoTip text="Absolute paths on the server to back up, e.g. /home or /var/www. Everything under each path is included unless excluded." />
+              <label className="label flex items-center justify-between">
+                <span className="flex items-center">
+                  Source paths (one per line)
+                  <InfoTip text="Absolute paths on the server to back up, e.g. /home or /var/www. Everything under each path is included unless excluded." />
+                </span>
+                {repoId !== "" && (
+                  <button type="button" className="btn btn-ghost !px-2 !py-0.5 text-[11px] normal-case"
+                    onClick={() => setPickerOpen(true)}>
+                    📁 Browse folders…
+                  </button>
+                )}
               </label>
               <textarea className="input h-24 font-mono" value={sources} placeholder={"/home\n/etc"}
                 onChange={(e) => setSources(e.target.value)} />
@@ -292,6 +302,22 @@ function JobFormModal({ existing, onClose }: { existing?: JobInfo; onClose: () =
           </div>
         </div>
       )}
+      {pickerOpen && (() => {
+        const repo = repos?.find((r) => r.id === repoId);
+        if (!repo) return null;
+        return (
+          <PathPickerModal
+            serverId={repo.server_id}
+            initial={sourceList}
+            onAdd={(paths) => {
+              const merged = [...new Set([...sourceList, ...paths])];
+              setSources(merged.join("\n"));
+              setPickerOpen(false);
+            }}
+            onClose={() => setPickerOpen(false)}
+          />
+        );
+      })()}
     </Modal>
   );
 }

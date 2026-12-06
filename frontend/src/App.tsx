@@ -8,6 +8,7 @@ import { LoginPage } from "./pages/Login";
 import { RepoDetailPage } from "./pages/RepoDetail";
 import { ReposPage } from "./pages/Repos";
 import { RunDetailPage } from "./pages/RunDetail";
+import { ServerDetailPage } from "./pages/ServerDetail";
 import { ServersPage } from "./pages/Servers";
 import { SettingsPage } from "./pages/Settings";
 
@@ -56,6 +57,7 @@ export default function App() {
       <Route element={<Layout username={auth.username} />}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/servers" element={<ServersPage />} />
+        <Route path="/servers/:serverId" element={<ServerDetailPage />} />
         <Route path="/repos" element={<ReposPage />} />
         <Route path="/repos/:repoId" element={<RepoDetailPage />} />
         <Route path="/jobs" element={<JobsPage />} />
