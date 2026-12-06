@@ -26,6 +26,9 @@ Borg:
 - **Borg missing** → the **setup wizard** opens: it shows the exact install
   command for the server's package manager and runs it with one click.
 
+Clicking a server's name opens its **detail page**: connection info, a
+click-through **folder browser** for the whole filesystem, and its repositories.
+
 ### Choosing the SSH user
 
 `root` is simplest and can back up everything. For a locked-down setup, create
@@ -53,7 +56,9 @@ dedup+compression), the archive list, and the maintenance panel.
 
 **Backups → New backup job:**
 
-- **Sources** — absolute paths to back up, one per line.
+- **Sources** — absolute paths to back up, one per line. Not sure of the exact
+  path? Pick a repository, then click **Browse folders…** to explore the
+  server's filesystem and tick folders to add.
 - **Excludes** — Borg patterns to skip (`*.tmp`, `*/.cache`, `node_modules`…).
   Exclude generously; caches bloat backups.
 - **Schedule** — standard cron syntax with presets. Runs inside My Borg; no
@@ -71,15 +76,18 @@ read the log), >1 = failed.
 
 ## 5. Restoring
 
-Open a repository → **Browse & restore** on any archive:
+Open a repository → **Browse & restore** on any archive. The restore window is
+a file browser:
 
-1. Filter the file list by path prefix (archives store paths without a leading
-   `/`, e.g. `home/user/documents`).
-2. Tick the files/directories you want — or select nothing to restore the
-   whole archive.
-3. Choose the **destination directory** on the server. Files are restored
-   *into* it; My Borg never silently overwrites live data in place. Restoring
-   to `/tmp/...` first and inspecting is a good habit.
+1. **Drill down** — click folders to open them, use the breadcrumb or **Jump to
+   path** to navigate. (Archives store paths without a leading `/`.)
+2. **Select what you need** — tick individual files, whole folders (restored
+   recursively), or **Select all shown** for everything at this level. Select
+   nothing to restore the whole archive.
+3. **Choose the destination directory** on the server — type it or click 📁 to
+   browse the server's folders. Files are restored *into* it; My Borg never
+   silently overwrites live data in place. Restoring to `/tmp/...` first and
+   inspecting is a good habit.
 
 Restores run as live jobs with logs, and are recorded in the audit log.
 
