@@ -43,21 +43,20 @@ Commit style: imperative subject + bullet body, trailer
 
 ## Remaining work (prioritized)
 
-1. **Push to GitHub** (`JoshuaMGoth/myborg`, branch `main`) and verify the Docker
-   build works from a clean clone (`docker compose -f docker/docker-compose.yml up`).
-   The Dockerfile build has NOT been run yet (no docker on the dev box).
-2. **Docker build fix risk**: `npm install` in the Dockerfile has no lockfile commit —
-   generate and commit `frontend/package-lock.json`, switch Dockerfile to `npm ci`.
-3. **Replace the restore-progress hack**: restore runs stuff their options into
-   `JobRun.progress` JSON (see `routers/archives.py` + `runner._run_borg`). Add a
-   proper `options` JSON column on JobRun and migrate usage.
-4. **Live progress polish**: `RunDetail`/`Dashboard` SSE events occasionally race the
-   initial fetch; add reconnect/backoff to `useLiveRuns` (EventSource default retry
-   only). `ERR_INCOMPLETE_CHUNKED_ENCODING` noise appears on server restart — benign
-   but should reconnect cleanly.
-5. **Server detail page**: `/servers` currently shows only the list; a detail page with
-   repo browser (`GET /api/servers/{id}/browse` already exists, unused by UI) would
-   let users pick source paths visually in the job editor.
+1. ~~**Push to GitHub**~~ DONE — pushed to `JoshuaMGoth/myborg` `main`;
+   Docker build verified from a clean clone (`docker compose build` +
+   container health/SPA/logo checks all pass).
+2. ~~**Dockerfile `npm ci`**~~ DONE — `package-lock.json` was already
+   committed; Dockerfile now uses `npm ci`.
+3. ~~**Restore-options hack**~~ DONE — `JobRun.options` JSON column added
+   with a lightweight SQLite `ALTER TABLE` migration in `db._migrate()`;
+   restore/prune/check all use it (progress fallback kept).
+4. ~~**SSE reconnect/backoff**~~ DONE — `useLiveRuns` reconnects with
+   exponential backoff (1s→30s) and calls `onReconnect` so pages resync.
+5. ~~**Server detail page**~~ DONE — `/servers/:id` with folder browser,
+   repo list, and actions; `DirectoryBrowser`/`PathPickerModal` components
+   reuse `/api/servers/{id}/browse`; job editor has "Browse folders…".
+   Restore modal is now a drill-down file browser (bulk + single restore).
 6. **Email notifications**: wired and tested at unit level but never sent against a
    real SMTP server — verify with the owner's SMTP creds in Settings → test button.
 7. **More screenshots** for README (`docs/screenshots/` — only dashboard.png exists;
@@ -65,6 +64,10 @@ Commit style: imperative subject + bullet body, trailer
 8. **Roadmap (later)**: REST API tokens for RIOT integration (owner's other app) —
    versioned `/api/v1` + bearer tokens + per-token permissions; remote repo targets
    (ssh://, BorgBase); multi-user roles; webhooks; Borg 2.x.
+
+Also done since handover: official logo (`my-borg-logo.png` → optimized
+`logo.png` in frontend + website), website deployed to Hostinger VPS at
+https://myborg.joshuagoth.com (see `deploy/`).
 
 ## Hard constraints
 
