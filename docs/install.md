@@ -3,6 +3,17 @@
 My Borg is a single service. All persistent state lives in one data directory,
 so backups and migrations are trivial.
 
+## Option 0 — One-line installer (recommended)
+
+On any Debian 12+ or Ubuntu 22.04+ server, as root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/JoshuaMGoth/myborg/main/install.sh | sudo bash
+```
+
+This installs My Borg as a systemd service on port `8420` (override with
+`PORT=…`), upgrades in place on re-run, and prints the URL when done.
+
 ## Option 1 — Proxmox VE helper script (recommended for Proxmox users)
 
 On your Proxmox host, as root:
@@ -101,3 +112,25 @@ lives here — it's in your Borg repositories on your servers.
 |---|---|---|
 | 8420/tcp | inbound to My Borg | Web UI + API |
 | 22/tcp (or custom) | outbound from My Borg | SSH to managed servers |
+
+## Integrating with RIOT
+
+[RIOT](https://riotready.pro) (Rapid Inventory of Things) can manage My Borg
+directly: backup status on each server page, one-click "back up now", archive
+browsing and restores, plus scheduled backup reports.
+
+1. In My Borg, open **Settings → API tokens** and create a token (shown once).
+2. In RIOT, open **Add-ons → My Borg**, paste the My Borg URL
+   (e.g. `http://192.168.1.60:8420`) and the token, and save.
+
+RIOT talks to My Borg's REST API with the token (`Authorization: Bearer mb_…`
+or `X-API-Token`). The integration endpoints are:
+
+- `GET /api/integration/overview` — every server with repositories, jobs,
+  last successful backup and recent runs.
+- `POST /api/integration/servers/{id}/backup` — queue a backup for all enabled
+  jobs on that server.
+
+Archive listing, contents, restore and run details remain under
+`/api/archives`, `/api/jobs/runs` and accept the same token. Tokens are managed
+under `/api/tokens` (create/list/revoke).

@@ -14,6 +14,7 @@ export function SettingsPage() {
         <p className="text-sm text-ink-400">Notifications, access, and history.</p>
       </header>
       <SmtpSection />
+      <ApiTokensSection />
       <UpdateSection />
       <HelpSection />
       <SshKeySection />
@@ -130,6 +131,93 @@ function SmtpSection() {
           </button>
         </div>
       </form>
+    </section>
+  );
+}
+
+interface ApiToken {
+  id: number;
+  name: string;
+  created_at: string | null;
+  last_used_at: string | null;
+  revoked: boolean;
+}
+
+function ApiTokensSection() {
+  const { data: tokens, refresh } = useFetch<ApiToken[]>("/api/tokens");
+  const [name, setName] = useState("");
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function create() {
+    setBusy(true); setError(null);
+    try {
+      const res = await api.post<{ token: string }>("/api/tokens", { name: name || "integration" });
+      setFresh(res.token);
+      setName("");
+      refresh();
+    } catch (err) { setError((err as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  async function revoke(id: number) {
+    try { await api.del(`/api/tokens/${id}`); refresh(); }
+    catch (err) { setError((err as Error).message); }
+  }
+
+  const active = (tokens ?? []).filter((t) => !t.revoked);
+  return (
+    <section className="card p-6">
+      <h2 className="mb-1 flex items-center text-sm font-bold uppercase tracking-wide text-ink-300">
+        API tokens
+        <InfoTip text="Bearer tokens let external tools — like RIOT — manage My Borg through the REST API. Send as 'Authorization: Bearer mb_…' or the X-API-Token header. The token is shown once at creation; only its hash is stored." />
+      </h2>
+      <p className="mb-4 text-xs text-ink-400">
+        For RIOT: create a token here, then paste it under RIOT → Add-ons → My Borg.
+      </p>
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {fresh && (
+        <div className="animate-fade-up mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-300">Copy this token now — it won't be shown again</p>
+          <CopyBlock text={fresh} />
+          <button className="btn btn-ghost mt-2 !px-3 !py-1 text-xs" onClick={() => setFresh(null)}>Done</button>
+        </div>
+      )}
+      <div className="flex items-end gap-3">
+        <div className="min-w-48 flex-1">
+          <label className="label">Token name</label>
+          <input className="input" value={name} placeholder="e.g. RIOT"
+            onChange={(e) => setName(e.target.value)} />
+        </div>
+        <button className="btn btn-primary" disabled={busy} onClick={create}>
+          {busy ? "Creating…" : "Create token"}
+        </button>
+      </div>
+      {active.length > 0 && (
+        <table className="mt-4 w-full text-sm">
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-wide text-ink-400">
+              <th className="pb-2 pr-4">Name</th>
+              <th className="pb-2 pr-4">Created</th>
+              <th className="pb-2 pr-4">Last used</th>
+              <th className="pb-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ink-800">
+            {active.map((t) => (
+              <tr key={t.id}>
+                <td className="py-1.5 pr-4">{t.name}</td>
+                <td className="py-1.5 pr-4 text-xs text-ink-400">{t.created_at ? formatTime(t.created_at) : "—"}</td>
+                <td className="py-1.5 pr-4 text-xs text-ink-400">{t.last_used_at ? formatTime(t.last_used_at) : "never"}</td>
+                <td className="py-1.5 text-right">
+                  <button className="btn btn-ghost !px-3 !py-1 text-xs text-red-400" onClick={() => revoke(t.id)}>Revoke</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }

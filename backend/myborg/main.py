@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from . import __version__, config, scheduler
 from .db import init_db, session_factory
 from .models import JobRun
-from .routers import archives, auth, dashboard, discover, jobs, repos, servers, settings, system
+from .routers import archives, auth, dashboard, discover, integration, jobs, repos, servers, settings, system, tokens
 from .routers.dashboard import stream_router
 from .sshconn import ensure_app_key
 
@@ -65,6 +65,8 @@ app.include_router(discover.router)
 app.include_router(system.router)
 app.include_router(dashboard.router)
 app.include_router(stream_router)
+app.include_router(integration.router)
+app.include_router(tokens.router)
 
 
 @app.get("/api/health")

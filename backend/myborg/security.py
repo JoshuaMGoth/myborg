@@ -9,6 +9,7 @@ directory is outside this threat model (see docs/security.md).
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import secrets
 
 import bcrypt
@@ -19,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from . import config
 from .db import get_db
-from .models import AuthSession, User, utcnow
+from .models import ApiToken, AuthSession, User, utcnow
 
 COOKIE_NAME = "myborg_session"
 
@@ -76,7 +77,41 @@ def destroy_session(db: Session, token: str) -> None:
         db.commit()
 
 
+def hash_api_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_api_token() -> str:
+    return "mb_" + secrets.token_urlsafe(32)
+
+
+def _bearer_token(request: Request) -> str | None:
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return request.headers.get("x-api-token") or None
+
+
+def _user_for_token(db: Session, token: str) -> User:
+    row = db.execute(
+        select(ApiToken).where(
+            ApiToken.token_hash == hash_api_token(token), ApiToken.revoked.is_(False)
+        )
+    ).scalar_one_or_none()
+    if not row:
+        raise HTTPException(401, "Invalid API token")
+    user = db.get(User, row.user_id)
+    if not user:
+        raise HTTPException(401, "User not found")
+    row.last_used_at = utcnow()
+    db.commit()
+    return user
+
+
 def current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    bearer = _bearer_token(request)
+    if bearer:
+        return _user_for_token(db, bearer)
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         raise HTTPException(401, "Not authenticated")
