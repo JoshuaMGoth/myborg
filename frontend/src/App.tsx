@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./api";
 import { Layout } from "./components/Layout";
 import { DashboardPage, PageLoading } from "./pages/Dashboard";
+import { DiscoverPage } from "./pages/Discover";
 import { JobsPage } from "./pages/Jobs";
 import { LoginPage } from "./pages/Login";
 import { RepoDetailPage } from "./pages/RepoDetail";
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="/repos" element={<ReposPage />} />
         <Route path="/repos/:repoId" element={<RepoDetailPage />} />
         <Route path="/jobs" element={<JobsPage />} />
+        <Route path="/discover" element={<DiscoverPage />} />
         <Route path="/jobs/runs/:runId" element={<RunDetailPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

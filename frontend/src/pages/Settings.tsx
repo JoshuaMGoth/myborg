@@ -14,6 +14,8 @@ export function SettingsPage() {
         <p className="text-sm text-ink-400">Notifications, access, and history.</p>
       </header>
       <SmtpSection />
+      <UpdateSection />
+      <HelpSection />
       <SshKeySection />
       <PasswordSection />
       <AuditSection />
@@ -229,3 +231,126 @@ function AuditSection() {
     </section>
   );
 }
+
+interface SystemInfo {
+  version: string;
+  app_root: string;
+  update: {
+    current: string;
+    latest: string | null;
+    update_available: boolean;
+    source: string | null;
+    checked_at: string;
+    release: { version: string; tarball: string; notes?: string; html_url?: string } | null;
+  };
+  branding: {
+    name: string; vendor: string; homepage: string; github: string;
+    website: string; license: string;
+  };
+}
+
+function UpdateSection() {
+  const { data: info, refresh } = useFetch<SystemInfo>("/api/system/info");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [feedUrl, setFeedUrl] = useState<string>("");
+
+  useEffect(() => {
+    api.get<{ url: string | null }>("/api/system/update-feed")
+      .then((f) => setFeedUrl(f.url ?? ""))
+      .catch(() => {});
+  }, []);
+
+  async function check() {
+    setBusy(true); setError(null);
+    try {
+      const res = await api.post<SystemInfo["update"]>("/api/system/update/check");
+      setStatus(res.update_available ? `Update available: v${res.latest}` : `You're on the latest version (v${res.current}).`);
+      refresh();
+    } catch (err) { setError((err as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  async function install() {
+    setBusy(true); setError(null); setStatus(null);
+    try {
+      const res = await api.post<{ note: string }>("/api/system/update");
+      setStatus(res.note);
+      setTimeout(() => window.location.reload(), 45000);
+    } catch (err) { setError((err as Error).message); setBusy(false); }
+  }
+
+  async function saveFeed() {
+    setBusy(true); setError(null);
+    try {
+      await api.put("/api/system/update-feed", { url: feedUrl || null });
+      setStatus("Update feed saved.");
+    } catch (err) { setError((err as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  const upd = info?.update;
+  return (
+    <section className="card p-6">
+      <h2 className="mb-1 flex items-center text-sm font-bold uppercase tracking-wide text-ink-300">
+        Software updates
+        <InfoTip text="My Borg checks GitHub releases (and an optional private feed URL) for new versions. 'Install update' downloads the release, swaps in the new code, and restarts the service — the page will briefly disconnect." />
+      </h2>
+      <p className="mb-4 text-xs text-ink-400">
+        Current version: <code className="text-accent-500">v{info?.version ?? "…"}</code>
+        {upd?.latest && upd.latest !== info?.version && (
+          <> · latest: <code className="text-emerald-400">v{upd.latest}</code> ({upd.source})</>
+        )}
+      </p>
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {status && <div className="animate-fade-up mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">{status}</div>}
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn btn-ghost" disabled={busy} onClick={check}>Check for updates</button>
+        {upd?.update_available && (
+          <button className="btn btn-primary" disabled={busy} onClick={install}>
+            {busy ? "Working…" : `Install v${upd.latest}`}
+          </button>
+        )}
+      </div>
+      <div className="mt-4 border-t border-ink-800 pt-4">
+        <label className="label">Private update feed URL (optional)</label>
+        <div className="flex gap-2">
+          <input className="input flex-1" value={feedUrl} placeholder="https://pve3.example.com/myborg/latest.json"
+            onChange={(e) => setFeedUrl(e.target.value)} />
+          <button className="btn btn-ghost" disabled={busy} onClick={saveFeed}>Save</button>
+        </div>
+        <p className="mt-1 text-xs text-ink-500">A latest.json with {"{version, url, sha256?}"} hosted on your own server — used when it reports a newer version than GitHub.</p>
+      </div>
+    </section>
+  );
+}
+
+function HelpSection() {
+  return (
+    <section className="card p-6">
+      <h2 className="mb-1 text-sm font-bold uppercase tracking-wide text-ink-300">Help &amp; support</h2>
+      <p className="mb-4 text-xs text-ink-400">
+        My Borg is a <a className="text-accent-500 hover:underline" href="https://joshuagoth.com">Joshua Goth Software</a> application — MIT licensed.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <a className="btn btn-ghost" href="https://github.com/JoshuaMGoth/myborg/issues/new" target="_blank" rel="noreferrer">
+          Report a bug / request a feature
+        </a>
+        <a className="btn btn-ghost" href="mailto:me@joshuagoth.com?subject=My%20Borg%20support">
+          Email support
+        </a>
+        <a className="btn btn-ghost" href="https://github.com/JoshuaMGoth/myborg" target="_blank" rel="noreferrer">
+          Source code
+        </a>
+        <a className="btn btn-ghost" href="https://myborg.joshuagoth.com" target="_blank" rel="noreferrer">
+          Website &amp; docs
+        </a>
+      </div>
+      <p className="mt-4 text-xs text-ink-500">
+        © Joshua Goth Software · <a className="text-accent-500 hover:underline" href="https://joshuagoth.com">joshuagoth.com</a>
+      </p>
+    </section>
+  );
+}
+

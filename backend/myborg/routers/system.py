@@ -1,0 +1,242 @@
+"""System info, update checks, and click-to-install self-updates.
+
+Update sources (checked in order):
+  1. GitHub releases for JoshuaMGoth/myborg (tag tarball via codeload)
+  2. Optional feed URL stored in settings key 'update_feed' — e.g. a static
+     latest.json hosted on pve3 for private/LAN updates.
+
+The installer runs detached, replaces backend/ from the release tarball,
+reinstalls deps into the app venv, and restarts the myborg service. The HTTP
+response returns before the restart happens.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import subprocess
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from .. import __version__
+from ..audit import audit
+from ..db import get_db
+from ..models import Setting, User
+from ..security import current_user
+
+log = logging.getLogger("myborg.system")
+
+router = APIRouter(prefix="/api/system", tags=["system"], dependencies=[Depends(current_user)])
+
+GITHUB_REPO = "JoshuaMGoth/myborg"
+GITHUB_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+GITHUB_TARBALL = "https://codeload.github.com/{repo}/tar.gz/refs/tags/{tag}"
+
+APP_ROOT = Path(__file__).resolve().parents[3]  # .../backend/myborg/routers/system.py -> app root
+UPDATE_LOG = "/var/log/myborg-update.log"
+
+_check_cache: dict = {"at": 0.0, "data": None}
+CACHE_TTL = 600  # seconds
+
+
+def _fetch_json(url: str, timeout: int = 10) -> dict | None:
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "myborg-updater", "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode())
+    except Exception as exc:  # noqa: BLE001
+        log.info("update check fetch failed for %s: %s", url, exc)
+        return None
+
+
+def _parse_version(v: str) -> tuple:
+    parts = []
+    for p in v.lstrip("v").split("."):
+        num = ""
+        for ch in p:
+            if ch.isdigit():
+                num += ch
+            else:
+                break
+        parts.append(int(num) if num else 0)
+    return tuple(parts)
+
+
+def _feed_url(db: Session) -> str | None:
+    row = db.get(Setting, "update_feed")
+    return row.value.get("url") if row else None
+
+
+def _check_updates(db: Session) -> dict:
+    now = time.time()
+    if _check_cache["data"] and now - _check_cache["at"] < CACHE_TTL:
+        return _check_cache["data"]
+
+    latest: dict | None = None
+    source = None
+
+    rel = _fetch_json(GITHUB_API)
+    if rel and rel.get("tag_name"):
+        latest = {
+            "version": rel["tag_name"].lstrip("v"),
+            "tarball": GITHUB_TARBALL.format(repo=GITHUB_REPO, tag=rel["tag_name"]),
+            "notes": rel.get("body", "")[:2000],
+            "published_at": rel.get("published_at"),
+            "html_url": rel.get("html_url"),
+        }
+        source = "github"
+
+    feed = _feed_url(db)
+    if feed:
+        data = _fetch_json(feed)
+        if data and data.get("version") and data.get("url"):
+            # Prefer whichever reports the newer version.
+            if not latest or _parse_version(data["version"]) > _parse_version(latest["version"]):
+                latest = {
+                    "version": data["version"],
+                    "tarball": data["url"],
+                    "sha256": data.get("sha256"),
+                    "notes": data.get("notes", ""),
+                    "published_at": data.get("published_at"),
+                    "html_url": data.get("html_url"),
+                }
+                source = "feed"
+
+    result = {
+        "current": __version__,
+        "latest": latest["version"] if latest else None,
+        "update_available": bool(latest and _parse_version(latest["version"]) > _parse_version(__version__)),
+        "source": source,
+        "release": latest,
+        "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    _check_cache["at"] = now
+    _check_cache["data"] = result
+    return result
+
+
+@router.get("/info")
+def system_info(db: Session = Depends(get_db)):
+    info = _check_updates(db)
+    return {
+        "version": __version__,
+        "app_root": str(APP_ROOT),
+        "update": info,
+        "branding": {
+            "name": "My Borg",
+            "vendor": "Joshua Goth Software",
+            "homepage": "https://joshuagoth.com",
+            "github": f"https://github.com/{GITHUB_REPO}",
+            "website": "https://myborg.joshuagoth.com",
+            "license": "MIT",
+        },
+    }
+
+
+@router.post("/update/check")
+def update_check(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _check_cache["at"] = 0.0
+    info = _check_updates(db)
+    audit(db, user.username, "update_check", f"current={info['current']} latest={info['latest']}")
+    return info
+
+
+UPDATE_SCRIPT = """#!/bin/bash
+# My Borg self-update — generated by /api/system/update
+exec >>{log} 2>&1
+set -x
+APP_ROOT={app_root}
+VERSION={version}
+TARBALL={tarball}
+cd "$APP_ROOT" || exit 1
+
+echo "[myborg-update] downloading $TARBALL"
+curl -fSL --retry 3 "$TARBALL" -o /tmp/myborg-update.tar.gz || exit 1
+rm -rf /tmp/myborg-update-src
+mkdir -p /tmp/myborg-update-src
+tar xzf /tmp/myborg-update.tar.gz -C /tmp/myborg-update-src || exit 1
+SRC=$(find /tmp/myborg-update-src -mindepth 1 -maxdepth 1 -type d | head -1)
+[ -d "$SRC/backend" ] || {{ echo "tarball missing backend/"; exit 1; }}
+
+echo "[myborg-update] syncing backend/ (was $VERSION)"
+rsync -a --delete "$SRC/backend/" "$APP_ROOT/backend/" || exit 1
+
+echo "[myborg-update] installing dependencies"
+"$APP_ROOT/venv/bin/pip" install -q -e "$APP_ROOT/backend" || exit 1
+
+echo "[myborg-update] restarting myborg"
+systemctl restart myborg
+sleep 3
+systemctl is-active myborg && echo "[myborg-update] SUCCESS -> $VERSION" || echo "[myborg-update] service check failed"
+"""
+
+
+@router.post("/update")
+def apply_update(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    info = _check_updates(db)
+    release = info.get("release")
+    if not release:
+        raise HTTPException(409, "No update source available (GitHub unreachable and no feed configured)")
+    if not info["update_available"]:
+        raise HTTPException(409, f"Already up to date (v{info['current']})")
+
+    script = UPDATE_SCRIPT.format(
+        log=UPDATE_LOG,
+        app_root=str(APP_ROOT),
+        version=release["version"],
+        tarball=release["tarball"],
+    )
+    fd, path = tempfile.mkstemp(prefix="myborg-update-", suffix=".sh")
+    with open(fd, "w") as f:
+        f.write(script)
+    Path(path).chmod(0o700)
+
+    # Detached: the service restarts itself, so we must not wait on it.
+    subprocess.Popen(
+        ["nohup", "bash", path],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    audit(db, user.username, "update_started", f"{info['current']} -> {release['version']} ({info['source']})")
+    return {
+        "ok": True,
+        "from": info["current"],
+        "to": release["version"],
+        "log": UPDATE_LOG,
+        "note": "Update running in background — the service will restart shortly. Refresh in ~30s.",
+    }
+
+
+class FeedIn(BaseModel):
+    url: str | None = None
+
+
+@router.get("/update-feed")
+def get_feed(db: Session = Depends(get_db)):
+    row = db.get(Setting, "update_feed")
+    return {"url": row.value.get("url") if row else None}
+
+
+@router.put("/update-feed")
+def put_feed(body: FeedIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if body.url:
+        row = db.get(Setting, "update_feed")
+        if row:
+            row.value = {"url": body.url}
+        else:
+            db.add(Setting(key="update_feed", value={"url": body.url}))
+    else:
+        row = db.get(Setting, "update_feed")
+        if row:
+            db.delete(row)
+    db.commit()
+    _check_cache["at"] = 0.0
+    audit(db, user.username, "update_feed_set", body.url or "(cleared)")
+    return {"ok": True, "url": body.url}

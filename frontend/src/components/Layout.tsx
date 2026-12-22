@@ -6,6 +6,7 @@ const NAV = [
   { to: "/servers", label: "Servers", icon: "🖥" },
   { to: "/repos", label: "Repositories", icon: "🗄" },
   { to: "/jobs", label: "Backups", icon: "📦" },
+  { to: "/discover", label: "Discover", icon: "🔍" },
   { to: "/settings", label: "Settings", icon: "⚙" },
 ];
 
@@ -51,6 +52,10 @@ export function Layout({ username }: { username: string }) {
           </div>
           <footer className="space-y-1 text-[11px] text-ink-400">
             <div>
+              <a href="https://github.com/JoshuaMGoth/myborg/issues" className="hover:text-accent-500">Report a bug / request</a>{" · "}
+              <a href="mailto:me@joshuagoth.com" className="hover:text-accent-500">Email support</a>
+            </div>
+            <div>
               Related:{" "}
               <a href="https://joshuagoth.com" className="hover:text-accent-500" title="Infrastructure dashboard">RIOT</a>{" · "}
               <a href="https://joshuagoth.com" className="hover:text-accent-500">Centienc</a>
@@ -58,6 +63,9 @@ export function Layout({ username }: { username: string }) {
             <div>
               <a href="https://github.com/JoshuaMGoth/myborg" className="hover:text-accent-500">GitHub</a>{" · "}
               <a href="https://myborg.joshuagoth.com" className="hover:text-accent-500">Website</a>
+            </div>
+            <div className="pt-1 text-ink-500">
+              © Joshua Goth Software · <a href="https://joshuagoth.com" className="hover:text-accent-500">joshuagoth.com</a> · MIT
             </div>
           </footer>
         </div>

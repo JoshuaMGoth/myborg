@@ -10,10 +10,10 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, scheduler
+from . import __version__, config, scheduler
 from .db import init_db, session_factory
 from .models import JobRun
-from .routers import archives, auth, dashboard, jobs, repos, servers, settings
+from .routers import archives, auth, dashboard, discover, jobs, repos, servers, settings, system
 from .routers.dashboard import stream_router
 from .sshconn import ensure_app_key
 
@@ -53,7 +53,7 @@ async def lifespan(_app: FastAPI):
     scheduler.shutdown()
 
 
-app = FastAPI(title="My Borg", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="My Borg", version=__version__, lifespan=lifespan)
 
 app.include_router(auth.router)
 app.include_router(servers.router)
@@ -61,13 +61,15 @@ app.include_router(repos.router)
 app.include_router(jobs.router)
 app.include_router(archives.router)
 app.include_router(settings.router)
+app.include_router(discover.router)
+app.include_router(system.router)
 app.include_router(dashboard.router)
 app.include_router(stream_router)
 
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "app": "myborg", "version": "0.1.0"}
+    return {"ok": True, "app": "myborg", "version": __version__}
 
 
 # ---------------------------------------------------------------------------
