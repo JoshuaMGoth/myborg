@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, formatTime } from "../api";
 import { ErrorBanner } from "../components/Badges";
 import { InfoTip } from "../components/InfoTip";
@@ -322,7 +322,7 @@ function AuditSection() {
 
 interface SystemInfo {
   version: string;
-  app_root: string;
+  install: { method: "button" | "docker" | "manual"; command: string | null };
   update: {
     current: string;
     latest: string | null;
@@ -337,24 +337,57 @@ interface SystemInfo {
   };
 }
 
+interface UpdateStatus {
+  state: "none" | "running" | "success" | "failed" | "rolled_back";
+  message?: string;
+  from?: string;
+  to?: string;
+  at?: number;
+  running_version: string;
+  log: string;
+}
+
 function UpdateSection() {
   const { data: info, refresh } = useFetch<SystemInfo>("/api/system/info");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [feedUrl, setFeedUrl] = useState<string>("");
+  const [progress, setProgress] = useState<UpdateStatus | null>(null);
+  const [restarting, setRestarting] = useState(false);
+  const watching = useRef(false);
+  const updating = progress?.state === "running";
 
   useEffect(() => {
     api.get<{ url: string | null }>("/api/system/update-feed")
       .then((f) => setFeedUrl(f.url ?? ""))
       .catch(() => {});
+    api.get<UpdateStatus>("/api/system/update/status").then((s) => {
+      // Old results are history, not news.
+      if (s.state === "running" || Date.now() / 1000 - (s.at ?? 0) < 3600) setProgress(s);
+    }).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!updating) return;
+    watching.current = true;
+    const timer = setInterval(() => {
+      api.get<UpdateStatus>("/api/system/update/status").then((s) => {
+        setRestarting(false);
+        // Load the new version's own page once it is running.
+        if (s.state === "success" && watching.current) window.location.reload();
+        else setProgress(s);
+      }).catch(() => setRestarting(true));
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [updating]);
 
   async function check() {
     setBusy(true); setError(null);
     try {
       const res = await api.post<SystemInfo["update"]>("/api/system/update/check");
-      setStatus(res.update_available ? `Update available: v${res.latest}` : `You're on the latest version (v${res.current}).`);
+      setStatus(!res.latest ? "No update source could be reached. Check this server's internet connection."
+        : res.update_available ? `Update available: v${res.latest}` : `You're on the latest version (v${res.current}).`);
       refresh();
     } catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
@@ -363,10 +396,10 @@ function UpdateSection() {
   async function install() {
     setBusy(true); setError(null); setStatus(null);
     try {
-      const res = await api.post<{ note: string }>("/api/system/update");
-      setStatus(res.note);
-      setTimeout(() => window.location.reload(), 45000);
-    } catch (err) { setError((err as Error).message); setBusy(false); }
+      await api.post("/api/system/update");
+      setProgress(await api.get<UpdateStatus>("/api/system/update/status"));
+    } catch (err) { setError((err as Error).message); }
+    finally { setBusy(false); }
   }
 
   async function saveFeed() {
@@ -383,7 +416,7 @@ function UpdateSection() {
     <section className="card p-6">
       <h2 className="mb-1 flex items-center text-sm font-bold uppercase tracking-wide text-ink-300">
         Software updates
-        <InfoTip text="My Borg checks GitHub releases (and an optional private feed URL) for new versions. 'Install update' downloads the release, swaps in the new code, and restarts the service — the page will briefly disconnect." />
+        <InfoTip text="My Borg checks GitHub releases (and an optional private feed URL) for new versions. Installing one saves a copy of the database, swaps in the new code and restarts. If the new version doesn't start, the old one is put back." />
       </h2>
       <p className="mb-4 text-xs text-ink-400">
         Current version: <code className="text-accent-500">v{info?.version ?? "…"}</code>
@@ -393,14 +426,45 @@ function UpdateSection() {
       </p>
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {status && <div className="animate-fade-up mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">{status}</div>}
+      {progress && progress.state !== "none" && (
+        <div role="status" className={`mb-4 rounded-lg border px-4 py-3 text-sm ${
+          updating ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-200"
+            : progress.state === "success" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+            : "border-rose-500/30 bg-rose-500/10 text-rose-300"}`}>
+          <div className={updating ? "animate-pulse-soft" : ""}>
+            {updating && restarting ? "Restarting My Borg" : progress.message}{updating && "…"}
+          </div>
+          {!updating && progress.state !== "success" && progress.log && (
+            <details className="mt-2 text-xs">
+              <summary className="cursor-pointer">Show details</summary>
+              <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap font-mono">{progress.log}</pre>
+            </details>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn btn-ghost" disabled={busy} onClick={check}>Check for updates</button>
-        {upd?.update_available && (
-          <button className="btn btn-primary" disabled={busy} onClick={install}>
-            {busy ? "Working…" : `Install v${upd.latest}`}
+        <button className="btn btn-ghost" disabled={busy || updating} onClick={check}>Check for updates</button>
+        {upd?.update_available && info?.install.method === "button" && (
+          <button className="btn btn-primary" disabled={busy || updating} onClick={install}>
+            {updating ? "Updating…" : `Update to v${upd.latest}`}
           </button>
         )}
+        {upd?.update_available && upd.release?.html_url && (
+          <a className="text-xs text-accent-500 hover:underline" href={upd.release.html_url} target="_blank" rel="noreferrer">
+            What's new
+          </a>
+        )}
       </div>
+      {upd?.update_available && info?.install.command && (
+        <div className="mt-4 text-sm text-ink-300">
+          <p className="mb-2">
+            {info.install.method === "docker"
+              ? "In Docker, update from the folder on the host where you installed My Borg:"
+              : "This installation can't update itself. Run this on the server:"}
+          </p>
+          <CopyBlock text={info.install.command} />
+        </div>
+      )}
       <div className="mt-4 border-t border-ink-800 pt-4">
         <label className="label">Private update feed URL (optional)</label>
         <div className="flex gap-2">

@@ -19,3 +19,6 @@ data/
 .vscode/
 .idea/
 *.log
+
+# Private work that stays on this computer
+/ios-private/

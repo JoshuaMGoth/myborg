@@ -3,6 +3,7 @@ import { api } from "../api";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: "◈" },
+  { to: "/browse", label: "Files", icon: "📁" },
   { to: "/servers", label: "Servers", icon: "🖥" },
   { to: "/repos", label: "Repositories", icon: "🗄" },
   { to: "/jobs", label: "Backups", icon: "📦" },
@@ -20,20 +21,21 @@ export function Layout({ username }: { username: string }) {
   }
 
   return (
-    <div className="flex min-h-full">
-      <aside className="flex w-56 shrink-0 flex-col border-r border-ink-800 bg-ink-900">
-        <div className="flex items-center gap-2.5 px-5 py-5">
+    <div className="flex min-h-full flex-col md:flex-row">
+      <aside className="flex shrink-0 flex-col border-b border-ink-800 bg-ink-900 md:w-56 md:border-b-0 md:border-r">
+        <div className="flex items-center gap-2.5 px-4 pt-3 md:px-5 md:py-5">
           <Logo size={30} />
           <span className="text-lg font-extrabold tracking-tight text-white">My Borg</span>
+          <button onClick={logout} className="ml-auto text-xs text-ink-400 hover:text-rose-400 md:hidden">Sign out</button>
         </div>
-        <nav className="flex-1 space-y-1 px-3" aria-label="Main navigation">
+        <nav className="flex gap-1 overflow-x-auto px-3 py-2 md:block md:flex-1 md:space-y-1 md:py-0" aria-label="Main navigation">
           {NAV.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === "/"}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                `flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition md:gap-3 ${
                   isActive
                     ? "bg-accent-600/15 text-accent-500"
                     : "text-ink-300 hover:bg-ink-800 hover:text-white"
@@ -45,7 +47,7 @@ export function Layout({ username }: { username: string }) {
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-ink-800 p-4">
+        <div className="hidden border-t border-ink-800 p-4 md:block">
           <div className="mb-2 flex items-center justify-between text-xs">
             <span className="font-semibold text-ink-300">{username}</span>
             <button onClick={logout} className="text-ink-400 hover:text-rose-400">Sign out</button>
@@ -71,7 +73,7 @@ export function Layout({ username }: { username: string }) {
         </div>
       </aside>
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-6xl p-6 lg:p-8">
+        <div className="mx-auto max-w-6xl p-4 md:p-6 lg:p-8">
           <Outlet />
         </div>
       </main>

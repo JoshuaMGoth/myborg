@@ -29,9 +29,23 @@ full filesystem access to the data directory — see "Threat model" below.
   connection must present the same key or the connection is refused with a
   clear error. Re-trusting after a legitimate reinstall is an explicit,
   audited action in the UI.
-- Commands run over SSH are built with strict shell quoting; passphrases are
-  passed via environment variables, never on command lines (visible in `ps`)
-  and never written to logs.
+- Commands run over SSH are built with strict shell quoting. Passphrases are
+  sent over SSH's standard input into the environment, never on command lines
+  (visible in `ps`) and never written to logs. Before 0.4.0 the passphrase was
+  part of the remote command line, so other users on that server could have
+  seen it while Borg was running.
+
+## What the file browser keeps
+
+To open backups quickly, My Borg stores their file names, sizes and dates in
+`data/index/`, unencrypted. File contents are never stored; downloads are
+streamed. Download links work once, for the signed-in user, for five minutes.
+Deleting the folder is safe, and removing a repository deletes its lists.
+
+## Updates
+
+Releases are downloaded from GitHub over HTTPS. Releases from a private feed are
+also checked against the feed's `sha256`, when it has one.
 
 ## Hardening recommendations
 

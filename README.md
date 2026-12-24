@@ -41,7 +41,7 @@ cron entries, and crossed fingers.
 - 🔍 **Auto-detection** — point it at a server and it finds your existing Borg setup.
 - 🧙 **Setup wizard** — servers *without* Borg get a guided, click-through install.
 - 📊 **Live dashboard** — watch backups run in real time with honest progress charts.
-- ♻️ **Restore center** — browse any archive and restore files in a couple of clicks.
+- ♻️ **File browser** — pick a date, open folders, then download or restore exactly what you need.
 - 📧 **Email alerts** — know immediately when a backup fails (or succeeds, if you like).
 - 💬 **Learn as you go** — every feature has a hover ⓘ InfoTip explaining what it does
   and why it matters. You don't need to be a Borg expert to use it; you might
@@ -109,14 +109,15 @@ For servers that *don't* have Borg yet:
 - Run any job manually with one click. Cancel running jobs. Full log capture.
 - Borg's exit codes are respected: warnings are surfaced as warnings, not buried.
 
-### ♻️ Restore center
-Backups exist so you can restore. My Borg treats restore as a first-class feature:
-
-- Browse every archive in a repository, with dates and stats.
-- Drill into an archive's **file tree** and pick exactly what you need.
-- Restore to a **destination directory you choose** — never a silent in-place
-  overwrite. The UI tells you exactly where files will land.
-- Dry-run support, live restore progress, and a full audit trail of who restored what.
+### ♻️ Find and restore files
+- **Pick a date** from a list grouped by month, or jump to any day.
+- **Drill down** through folders of any size. Sort, filter, or search a whole backup.
+- **See older versions** of a file and get back the one you need.
+- **Download** a file, or a folder as a ZIP, to the computer or phone you're using.
+- **Restore** into a new folder on the backed-up computer's Desktop, or anywhere else.
+  My Borg creates the folder, so existing files are never overwritten.
+- Works while a backup is running. The first time a backup is opened its file list is
+  read once; after that it opens instantly, even when the computer is switched off.
 
 ### 🔧 Maintenance without fear
 - **Prune preview:** see *exactly* which archives would be deleted by a retention
@@ -197,8 +198,8 @@ See [docs/install.md](docs/install.md) for a full Proxmox walkthrough, bare-meta
 6. **Create a backup job.** Choose sources, excludes, a cron schedule, and a
    retention policy. Click **Run now** to take your first backup immediately.
 7. **Watch it live.** The dashboard shows your backup streaming in real time.
-8. **Prove it works.** Open the archive in the Restore center and restore a file
-   to `/tmp`. A backup you've never restored from is a hope, not a backup.
+8. **Prove it works.** Open *Files*, pick the backup and restore a file to your
+   Desktop. A backup you've never restored from is a hope, not a backup.
 
 ---
 
@@ -214,8 +215,32 @@ your service unit):
 | `MYBORG_HOST` | `0.0.0.0` | HTTP bind address |
 | `MYBORG_SESSION_HOURS` | `72` | Login session lifetime |
 | `MYBORG_SSH_TIMEOUT` | `30` | Timeout (seconds) for short SSH commands |
+| `MYBORG_INDEX_MAX_MB` | `2048` | Most disk space the file browser's lists may use |
+| `MYBORG_INDEX_AFTER_BACKUP` | `1` | Read each new backup's file list when it finishes. `0` waits until you open it |
 
 Email (SMTP) is configured in the UI under **Settings → Notifications**.
+
+---
+
+## ⬆️ Updating
+
+Open **Settings → Software updates** and click **Update**. My Borg downloads the
+release, saves a copy of its database, installs and restarts. If the new version
+doesn't start, the old one is put back.
+
+| Installed with | How to update |
+|---|---|
+| Proxmox script or `install.sh` | The button, or `bash /opt/myborg/proxmox/update.sh` |
+| Docker | `git pull && docker compose -f docker/docker-compose.yml up -d --build` |
+
+**Coming from 0.3.0 or older?** The button in those versions doesn't work on most
+systems. Run this once on the My Borg server. Your settings, port and data are kept:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/JoshuaMGoth/myborg/main/install.sh | sudo bash
+```
+
+Changes in each version are in the [changelog](CHANGELOG.md).
 
 ---
 
@@ -251,8 +276,15 @@ data unless you explicitly prune or delete archives — and prune always offers 
 preview first.
 
 **Where does backup data flow?**
-Directly from your server to its repository. Backup data **never** passes through
-the My Borg dashboard — it only orchestrates.
+Backups and restores go directly between your server and its repository. The one
+exception is the **Download** button in the file browser: those files pass through
+My Borg on their way to your browser. They are streamed, never stored on the way.
+
+**Can I use it from Windows or a Mac?**
+Yes. My Borg runs in the browser, so you can browse and download from any computer
+or phone. Downloaded folders arrive as ZIP files with names Windows accepts. To
+back up a computer, it needs an SSH server and Borg: Linux and macOS run Borg
+directly, and Windows runs it through WSL.
 
 **What if the My Borg host dies?**
 Your backups are unaffected (they're standard Borg repos on your servers). Restore
@@ -271,8 +303,6 @@ stable upstream.
 
 ## 🗺️ Roadmap
 
-- [ ] **REST API + API tokens** — full platform management for external tools,
-      designed for integration with [RIOT](https://joshuagoth.com) ✦
 - [ ] Remote repository UX (BorgBase, rsync.net, ssh:// targets)
 - [ ] Multi-user support with roles
 - [ ] Backup health scoring & missed-schedule alerts

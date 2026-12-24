@@ -90,8 +90,17 @@ def create_cmd(
     return " ".join(parts)
 
 
+# Archives never change, so reading them does not need Borg's lock and works
+# while a backup is running. The separate cache folder avoids the client-side
+# lock too. runner/gate.py keeps these readers away from prune and compact.
+_READ = (
+    'export BORG_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/myborg-browse"; '
+    "borg --bypass-lock"
+)
+
+
 def list_archives_cmd(repo_path: str) -> str:
-    return f"borg list --json {shell_quote(repo_path)}"
+    return f"{_READ} list --json {shell_quote(repo_path)}"
 
 
 def repo_info_cmd(repo_path: str) -> str:
@@ -102,11 +111,39 @@ def archive_info_cmd(repo_path: str, archive: str) -> str:
     return f"borg info --json {shell_quote(f'{repo_path}::{archive}')}"
 
 
-def list_contents_cmd(repo_path: str, archive: str, path_prefix: str = "") -> str:
+INDEX_END = b"#myborg-exit:"
+
+
+def index_cmd(repo_path: str, archive: str) -> str:
+    """List every entry, compressed for the trip. The pipe hides Borg's exit
+    code, so it follows as a last line."""
     target = shell_quote(f"{repo_path}::{archive}")
-    if path_prefix:
-        return f"borg list --json-lines {target} {shell_quote(path_prefix)}"
-    return f"borg list --json-lines {target}"
+    fmt = shell_quote("{type}{path}{size}{mtime}{source}")
+    marker = INDEX_END.decode()
+    return f'{{ {_READ} list --json-lines --format {fmt} {target}; echo "{marker}$?"; }} | gzip -1'
+
+
+def list_contents_cmd(repo_path: str, archive: str, prefix: str = "") -> str:
+    target = shell_quote(f"{repo_path}::{archive}")
+    return f"{_READ} list --json-lines {target}{_targets([prefix] if prefix else None)}"
+
+
+def _targets(paths: list[str] | None) -> str:
+    # "pp:" makes Borg take the path literally, whatever characters it starts with.
+    return "".join(" " + shell_quote(f"pp:{p}") for p in (paths or []))
+
+
+def common_parent(paths: list[str]) -> str:
+    """The deepest folder that contains every given path."""
+    parents = [p.strip("/").split("/")[:-1] for p in paths]
+    if not parents:
+        return ""
+    shared = []
+    for parts in zip(*parents):
+        if len(set(parts)) > 1:
+            break
+        shared.append(parts[0])
+    return "/".join(shared)
 
 
 def extract_cmd(
@@ -115,16 +152,86 @@ def extract_cmd(
     paths: list[str] | None,
     dest_dir: str,
     dry_run: bool = False,
+    new_folder: str | None = None,
+    strip: int = 0,
 ) -> str:
-    parts = [
-        f"mkdir -p {shell_quote(dest_dir)} && cd {shell_quote(dest_dir)} &&",
-        "borg extract --list --log-json",
-    ]
+    """Extract into dest_dir, or into a brand-new folder inside it.
+
+    With new_folder, a number is added if the name is taken, so a restore can
+    never mix with or overwrite existing files. The folder used is reported as
+    a MYBORG_DEST line on stdout.
+    """
+    base = shell_quote(dest_dir)
+    if dest_dir == "~" or dest_dir.startswith("~/"):
+        base = '"$HOME"' + shell_quote(dest_dir[1:])
+    steps = [f"base={base}", 'mkdir -p "$base" || exit 73']
+    if new_folder:
+        steps += [
+            f"name={shell_quote(new_folder)}", 'dest="$base/$name"', "n=2",
+            'while ! mkdir "$dest" 2>/dev/null; do '
+            'if [ ! -e "$dest" ] || [ "$n" -gt 999 ]; then echo "Cannot create a folder in $base" >&2; exit 73; fi; '
+            'dest="$base/$name ($n)"; n=$((n+1)); done',
+            # When connected as root, hand the folder to whoever owns its parent.
+            'if [ "$(id -u)" = 0 ]; then chown "$(ls -ldn "$base" | awk \'{print $3":"$4}\')" "$dest"; fi',
+        ]
+    else:
+        steps.append('dest="$base"')
+    steps += ['cd "$dest" || exit 73', 'echo "MYBORG_DEST:$(pwd)"']
+    flags = "--progress --log-json"
     if dry_run:
-        parts.append("--dry-run")
-    parts.append(shell_quote(f"{repo_path}::{archive}"))
-    parts.extend(shell_quote(p) for p in (paths or []))
-    return " ".join(parts)
+        flags += " --dry-run"
+    if strip:
+        flags += f" --strip-components {int(strip)}"
+    target = shell_quote(f"{repo_path}::{archive}")
+    steps.append(f"{_READ} extract {flags} {target}{_targets(paths)}")
+    return "; ".join(steps)
+
+
+def cat_cmd(repo_path: str, archive: str, path: str) -> str:
+    """Write one file's contents to stdout."""
+    return f"{_READ} extract --stdout {shell_quote(f'{repo_path}::{archive}')}{_targets([path])}"
+
+
+def export_tar_cmd(repo_path: str, archive: str, paths: list[str] | None) -> str:
+    """Write the chosen paths to stdout as an uncompressed tar stream."""
+    return f"{_READ} export-tar {shell_quote(f'{repo_path}::{archive}')} -{_targets(paths)}"
+
+
+# Lists folders people are likely to want as a restore destination, on Linux,
+# macOS, and Windows through WSL or Cygwin. One "kind|path" per line.
+RESTORE_PLACES_SCRIPT = r"""
+emit() { if [ -d "$2" ] && [ -w "$2" ]; then echo "$1|$2"; fi; }
+echo "os|$(uname -s)"
+emit home "$HOME"
+for k in DESKTOP DOCUMENTS DOWNLOAD; do
+  d=""
+  if command -v xdg-user-dir >/dev/null 2>&1; then d=$(xdg-user-dir "$k" 2>/dev/null); fi
+  case "$k" in DESKTOP) n=Desktop;; DOCUMENTS) n=Documents;; *) n=Downloads;; esac
+  if [ -z "$d" ] || [ "$d" = "$HOME" ] || [ "$d" = "$HOME/" ]; then d="$HOME/$n"; fi
+  emit "$n" "$d"
+done
+for u in /home/* /Users/* /mnt/c/Users/* /cygdrive/c/Users/*; do
+  case "$u" in "$HOME"|*/Public|*/Default|*/"Default User"|*/"All Users"|*/Shared|*'*') continue;; esac
+  emit Desktop "$u/Desktop"
+  emit Desktop "$u/OneDrive/Desktop"
+done
+emit temp /tmp
+"""
+
+
+def parse_restore_places(stdout: str) -> dict:
+    system, places, seen = "", [], set()
+    for line in stdout.splitlines():
+        kind, _, path = line.partition("|")
+        if kind == "os":
+            system = path
+        elif path and path not in seen:
+            seen.add(path)
+            places.append({"kind": kind, "path": path})
+    # Desktop first: it is the easiest place to find a restored file.
+    order = {"Desktop": 0, "Documents": 1, "Downloads": 2, "home": 3, "temp": 4}
+    places.sort(key=lambda p: order.get(p["kind"], 5))
+    return {"os": system, "places": places}
 
 
 def prune_cmd(repo_path: str, retention: dict, dry_run: bool = False) -> str:
