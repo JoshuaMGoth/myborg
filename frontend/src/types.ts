@@ -86,6 +86,26 @@ export interface ArchiveInfo {
   name: string;
   time: string;
   id: string;
+  index: IndexState["state"];
+}
+
+/** Whether a backup's file list has been read yet. */
+export interface IndexState {
+  state: "none" | "waiting" | "indexing" | "ready" | "failed";
+  entries?: number;
+  expected?: number | null;
+  error?: string;
+}
+
+export interface FileEntry {
+  path: string;
+  name: string;
+  /** "d" folder, "l" link, "-" file; anything else is a special file. */
+  type: string;
+  size: number | null;
+  files: number;
+  mtime: string | null;
+  link: string | null;
 }
 
 export interface DashboardSummary {

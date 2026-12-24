@@ -39,16 +39,23 @@ command -v git >/dev/null || { apt-get update -qq && DEBIAN_FRONTEND=noninteract
 command -v curl >/dev/null || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl >/dev/null; }
 ok "Python $($PY --version 2>&1 | awk '{print $2}')"
 
-if [ -f "$UNIT" ]; then ok "Upgrading the existing My Borg installation"; else ok "Installing My Borg"; fi
-
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-if [ -d "$PREFIX/.git" ]; then
-  git -C "$PREFIX" fetch --depth 1 origin "$REF" && git -C "$PREFIX" reset --hard FETCH_HEAD
-else
-  git clone --depth 1 --branch "$REF" "$REPO" "$PREFIX"
+if [ -f "$UNIT" ] && [ -x "$PREFIX/venv/bin/pip" ]; then
+  # Keeps the port, data folder and unit file as they are, and goes back to the
+  # old version if the new one doesn't start.
+  ok "Upgrading the existing My Borg installation to the latest release"
+  TMP=$(mktemp -d)
+  trap 'rm -rf "$TMP"' EXIT
+  git clone -q --depth 1 --branch "$REF" "$REPO" "$TMP/src"
+  "$PY" "$TMP/src/backend/myborg/updater.py" --root "$PREFIX"
+  exit
 fi
-"$PY" -m venv "$PREFIX/venv"
+
+ok "Installing My Borg"
+git clone --depth 1 --branch "$REF" "$REPO" "$PREFIX"
+"$PY" -m venv "$PREFIX/venv" 2>/dev/null || {
+  apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-venv >/dev/null
+  "$PY" -m venv "$PREFIX/venv"
+}
 "$PREFIX/venv/bin/pip" install -q --upgrade pip
 "$PREFIX/venv/bin/pip" install -q "$PREFIX/backend"
 ok "Backend installed"
@@ -87,5 +94,5 @@ First visit asks you to create the admin account. Then add your servers
 Useful commands:
   systemctl status myborg     # service status
   journalctl -u myborg -f     # live logs
-  $PREFIX/proxmox/update.sh   # future updates (or just re-run this installer)
+  $PREFIX/proxmox/update.sh   # update (or use the button in Settings)
 DONE

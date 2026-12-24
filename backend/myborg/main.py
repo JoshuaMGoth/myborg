@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, config, scheduler
+from . import __version__, catalog, config, scheduler
 from .db import init_db, session_factory
 from .models import JobRun
 from .routers import archives, auth, dashboard, discover, integration, jobs, repos, servers, settings, system, tokens
@@ -46,11 +46,13 @@ async def lifespan(_app: FastAPI):
     init_db()
     ensure_app_key()
     _recover_orphaned_runs()
+    catalog.cleanup_partial()
     runner.set_main_loop(asyncio.get_running_loop())
     scheduler.start()
     log.info("My Borg started — data dir: %s", config.DATA_DIR)
     yield
     scheduler.shutdown()
+    await catalog.shutdown()
 
 
 app = FastAPI(title="My Borg", version=__version__, lifespan=lifespan)
@@ -91,4 +93,5 @@ if static_dir.is_dir():
             and candidate.is_relative_to(static_dir.resolve())
         ):
             return FileResponse(candidate)
-        return FileResponse(static_dir / "index.html")
+        # Always check for a newer page, so an update shows up right away.
+        return FileResponse(static_dir / "index.html", headers={"Cache-Control": "no-cache"})

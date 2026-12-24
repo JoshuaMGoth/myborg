@@ -64,7 +64,7 @@ export function RunDetailPage() {
           </p>
           {run.kind === "restore" && run.options && (
             <p className="mt-1 font-mono text-xs text-ink-400">
-              restore → {String(run.options.dest_dir ?? "")}
+              restore → {String(run.options.final_dest ?? run.options.dest_dir ?? "")}
               {Array.isArray(run.options.paths) && (run.options.paths as string[]).length > 0 &&
                 ` · ${(run.options.paths as string[]).length} item(s)`}
             </p>

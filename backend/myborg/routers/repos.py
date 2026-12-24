@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import borg, runner
+from .. import borg, catalog, runner
 from ..audit import audit
 from ..db import get_db
 from ..models import JobRun, Repository, Server, User
@@ -144,6 +144,7 @@ def delete_repo(repo_id: int, user: User = Depends(current_user), db: Session = 
     name = repo.name
     db.delete(repo)
     db.commit()
+    catalog.forget_repo(repo_id)
     audit(db, user.username, "repo_removed", f"{name} (data on disk untouched)")
     return {"ok": True}
 

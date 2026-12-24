@@ -9,11 +9,18 @@ server's host key fingerprint and every later connection must match it.
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass
 
 import asyncssh
 
 from . import config
+
+# At INFO, asyncssh writes every remote command to the log.
+logging.getLogger("asyncssh").setLevel(logging.WARNING)
+
+# These travel over SSH's stdin: arguments are visible to every user in `ps`.
+_STDIN_SECRETS = ("BORG_PASSPHRASE",)
 
 
 class HostKeyMismatch(Exception):
@@ -27,6 +34,25 @@ class SSHError(Exception):
 def shell_quote(value: str) -> str:
     """POSIX single-quote escaping."""
     return "'" + value.replace("'", "'\\''") + "'"
+
+
+def wrap_command(command: str, env: dict[str, str] | None = None) -> tuple[str, str]:
+    """Return (remote command, stdin) that runs `command` under sh with `env`.
+
+    SSH servers reject most SetEnv names, so plain values use an `env` prefix.
+    Secrets are read from stdin into the environment instead.
+    """
+    env = dict(env or {})
+    secrets = [(k, env.pop(k)) for k in _STDIN_SECRETS if k in env]
+    if any("\n" in value or "\r" in value for _, value in secrets):
+        raise SSHError("The repository passphrase contains a line break, which is not supported.")
+    exports = "".join(f"{k}={shell_quote(v)} " for k, v in env.items())
+    inner = f"sh -c {shell_quote(command)}"
+    if secrets:
+        reads = "; ".join(f"IFS= read -r {k}; export {k}" for k, _ in secrets)
+        loader = shell_quote(reads + '; exec sh -c "$1"')
+        inner = f"sh -c {loader} sh {shell_quote(command)}"
+    return f"env {exports}{inner}", "".join(f"{value}\n" for _, value in secrets)
 
 
 def ensure_app_key() -> str:
@@ -93,15 +119,11 @@ async def run_command(
     env: dict[str, str] | None = None,
     timeout: int | None = None,
 ) -> CommandResult:
-    """Run a short remote command. Env vars are injected via an `env` prefix
-    with values shell-quoted (SSH servers reject most SetEnv names)."""
-    full = command
-    if env:
-        exports = " ".join(f"{k}={shell_quote(v)}" for k, v in env.items())
-        full = f"env {exports} {command}"
+    """Run a short remote command under sh."""
+    full, stdin = wrap_command(command, env)
     try:
         result = await asyncio.wait_for(
-            conn.run(full, check=False),
+            conn.run(full, check=False, input=stdin),
             timeout=timeout or config.SSH_COMMAND_TIMEOUT,
         )
     except asyncio.TimeoutError as exc:

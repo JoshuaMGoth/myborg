@@ -74,22 +74,27 @@ an estimate), data read, new deduplicated data, and the current file.
 Exit status mapping: Borg exit 0 = success, 1 = **warning** (finished, but
 read the log), >1 = failed.
 
-## 5. Restoring
+## 5. Finding and restoring files
 
-Open a repository → **Browse & restore** on any archive. The restore window is
-a file browser:
+Open **Files** in the menu, or **Browse & restore** next to a backup.
 
-1. **Drill down** — click folders to open them, use the breadcrumb or **Jump to
-   path** to navigate. (Archives store paths without a leading `/`.)
-2. **Select what you need** — tick individual files, whole folders (restored
-   recursively), or **Select all shown** for everything at this level. Select
-   nothing to restore the whole archive.
-3. **Choose the destination directory** on the server — type it or click 📁 to
-   browse the server's folders. Files are restored *into* it; My Borg never
-   silently overwrites live data in place. Restoring to `/tmp/...` first and
-   inspecting is a good habit.
+1. **Pick a date.** Backups are grouped by month. *Go to date* shows how things
+   were at the end of that day.
+2. **Find your files.** Open folders, click a column to sort, or type to filter.
+   Tick *Search every folder* to search the whole backup; `*.jpg` works too.
+   Changing the date keeps you in the same folder.
+3. **Get them back.** Tick what you need, or tick nothing to use the open folder.
+   - **Download** saves to the computer or phone you're using. Folders and
+     multiple files arrive as one ZIP.
+   - **Restore** puts them on the backed-up computer, in a new folder that My Borg
+     creates on the Desktop or wherever you choose. Existing files are never
+     overwritten.
 
-Restores run as live jobs with logs, and are recorded in the audit log.
+Click a file to see its **older versions** across your backups.
+
+The first time a backup is opened, its file list has to be read once. For millions
+of files that can take several minutes; you can look around while it runs. New backups are
+read when they finish, so they open right away.
 
 **Test your restores.** A backup you've never restored from is a hope, not a
 backup. Restore one file today.
@@ -132,3 +137,11 @@ to verify.
 - **Lost admin password** — delete `auth_sessions`/`users` rows from
   `myborg.db` on the host and reload to re-run first-time setup (your servers,
   repos and jobs are preserved), or restore a data-dir backup.
+
+## 10. Updating
+
+**Settings → Software updates** shows when a new version is out. Click **Update**
+and leave the page open; it reloads by itself. Updates wait until no backup or
+restore is running. If a new version doesn't start, the previous one is put back
+and the page shows why. Database copies are kept in `update-backups` in the data
+folder.
