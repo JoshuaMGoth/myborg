@@ -82,5 +82,5 @@ export function Layout({ username }: { username: string }) {
 }
 
 export function Logo({ size = 32 }: { size?: number }) {
-  return <img src="/logo.png" width={size} height={size} alt="My Borg logo" />;
+  return <img src={`${import.meta.env.BASE_URL}logo.png`} width={size} height={size} alt="My Borg logo" />;
 }

@@ -10,6 +10,7 @@
 <meta property="og:description" content="Manage encrypted, deduplicated backups across every server you own — from one beautiful place. Free & open source."/>
 <meta property="og:url" content="https://myborg.joshuagoth.com"/>
 <meta property="og:type" content="website"/>
+<meta property="og:image" content="https://myborg.joshuagoth.com/my-borg-restore.jpg"/>
 <style>
   :root{
     --ink-950:#0a0e14;--ink-900:#0f141d;--ink-850:#141b26;--ink-800:#1a2332;
@@ -46,6 +47,7 @@
   .term-bar i:first-child{background:#fb7185}.term-bar i:nth-child(2){background:var(--amber)}.term-bar i:nth-child(3){background:var(--mint)}
   .term pre{padding:20px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;color:var(--ink-200);overflow-x:auto}
   .term pre .c{color:var(--ink-400)} .term pre .g{color:var(--mint)} .term pre .a{color:var(--accent)}
+  .video{display:block;width:100%;aspect-ratio:16/9;border:1px solid var(--ink-700);border-radius:12px;background:var(--ink-900)}
   section{padding:64px 0}
   h2{font-size:30px;font-weight:800;color:#fff;text-align:center;letter-spacing:-0.01em}
   .sub{color:var(--ink-400);text-align:center;margin:10px auto 44px;max-width:560px}
@@ -77,6 +79,7 @@
   <nav>
     <div class="brand"><img src="logo.png" alt=""/>My Borg</div>
     <div class="links">
+      <a href="demo/">Demo</a>
       <a href="#features">Features</a>
       <a href="#how">How it works</a>
       <a href="https://github.com/JoshuaMGoth/myborg">GitHub</a>
@@ -92,8 +95,8 @@
        Encrypted, deduplicated backups across every server you own — agentless, live, and free.
        <span style="color:var(--mint);font-size:14px">v0.4.0</span></p>
     <div class="cta">
-      <a class="btn btn-primary" href="https://github.com/JoshuaMGoth/myborg">Get started on GitHub →</a>
-      <a class="btn btn-ghost" href="#features">Explore features</a>
+      <a class="btn btn-primary" href="demo/">Try the demo</a>
+      <a class="btn btn-ghost" href="https://github.com/JoshuaMGoth/myborg">Get started on GitHub →</a>
     </div>
 
     <div class="term">
@@ -105,6 +108,14 @@
     </div>
   </header>
 
+  <section id="video">
+    <h2>Get a deleted file back in 35 seconds</h2>
+    <p class="sub">Pick a day, open the folder, restore the file. No sound needed.</p>
+    <video class="video" controls muted playsinline preload="none" poster="my-borg-restore.jpg" src="my-borg-restore.mp4"
+      aria-label="Screen recording: a deleted document is found in an earlier backup and restored to the Desktop"></video>
+    <p class="sub" style="margin:22px auto 0">The computers and files are made up. <a href="demo/#/browse/1">Try it yourself in the demo.</a></p>
+  </section>
+
   <section id="features">
     <h2>Everything Borg can do. None of the friction.</h2>
     <p class="sub">Built for home labs and small IT teams who want serious backups without living in a terminal.</p>
@@ -114,7 +125,7 @@
       <div class="card"><div class="icon">🧙</div><h3>Guided setup wizard</h3><p>Fresh server? A click-through wizard detects the package manager, installs Borg, and walks you to your first backup.</p></div>
       <div class="card"><div class="icon">📊</div><h3>Live dashboard</h3><p>Watch backups stream in real time — progress donuts, dedup ratios, and honest estimates. No refresh button, no fake progress.</p></div>
       <div class="card"><div class="icon">⏰</div><h3>Scheduling & retention</h3><p>Cron schedules and keep-daily/weekly/monthly retention built in. Prune previews show exactly what would be deleted — before it is.</p></div>
-      <div class="card"><div class="icon">♻️</div><h3>Restore center</h3><p>Browse any archive, drill into its file tree, and restore exactly what you need to a destination you choose. Restores are first-class.</p></div>
+      <div class="card"><div class="icon">♻️</div><h3>Browse and restore</h3><p>Pick a date and open folders like you would on your own computer. Download a file, see its older versions, or restore it into a new folder on your Desktop.</p></div>
       <div class="card"><div class="icon">📧</div><h3>Email alerts</h3><p>Know the moment a backup fails — with the log tail right in the email. Success notifications optional, for peace-of-mind people.</p></div>
       <div class="card"><div class="icon">🔒</div><h3>Security-first</h3><p>Passphrases encrypted at rest, bcrypt logins, pinned host keys, and a full audit log of every consequential action.</p></div>
       <div class="card"><div class="icon">💬</div><h3>Learn as you go</h3><p>Every feature has a hover ⓘ InfoTip in plain English. Use Borg confidently on day one; understand it deeply by day ten.</p></div>
