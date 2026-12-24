@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:demo": "tsc -b && VITE_DEMO=1 vite build --base ./ --outDir ../website/demo --emptyOutDir",
     "preview": "vite preview"
   },
   "dependencies": {

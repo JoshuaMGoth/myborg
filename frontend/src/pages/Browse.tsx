@@ -29,12 +29,12 @@ function icon(entry: FileEntry): string {
 }
 
 export async function downloadPaths(repoId: number, backup: string, paths: string[]) {
-  const { url } = await api.post<{ url: string }>(
+  const { url, filename } = await api.post<{ url: string; filename: string }>(
     `/api/archives/${repoId}/${encodeURIComponent(backup)}/download`, { paths });
   // A normal link, so the browser's own download manager does the work.
   const link = document.createElement("a");
   link.href = url;
-  link.download = "";
+  link.download = filename;
   document.body.append(link);
   link.click();
   link.remove();

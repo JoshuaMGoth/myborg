@@ -14,6 +14,9 @@ TARGET="${1:-deploy@100.126.34.14}"
 REMOTE_DIR="/home/deploy/myborg.joshuagoth.com"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
+# The demo is built fresh, because rsync --delete would remove a missing one.
+(cd "${ROOT}/frontend" && npm run build:demo)
+
 echo "Deploying ${ROOT}/website/ -> ${TARGET}:${REMOTE_DIR}"
 ssh "$TARGET" "mkdir -p ${REMOTE_DIR}"
 rsync -az --delete "${ROOT}/website/" "${TARGET}:${REMOTE_DIR}/"

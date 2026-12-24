@@ -53,6 +53,11 @@ My Borg is **free and open source** (MIT), built for home labs and small IT team
 
 ---
 
+## 🎬 See it work
+
+**[Try the demo](https://myborg.joshuagoth.com/demo/)** in your browser, with made-up computers and files and nothing to install,
+or [watch a deleted file come back](https://myborg.joshuagoth.com/#video) in 35 seconds.
+
 ## 📸 Screenshots
 
 ![Dashboard with live run stats and success donut](docs/screenshots/dashboard.png)
